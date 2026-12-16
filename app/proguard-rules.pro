@@ -1,0 +1,2 @@
+-keep class com.aetherisland.app.** { *; }
+-dontwarn androidx.palette.**
