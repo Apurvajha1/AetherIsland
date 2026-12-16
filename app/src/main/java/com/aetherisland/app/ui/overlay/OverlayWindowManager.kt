@@ -55,21 +55,22 @@ class OverlayWindowManager(
             }
         }
 
-        val composeView = object : ComposeView(context) {
-            override fun onTouchEvent(event: MotionEvent): Boolean {
-                if (event.action == MotionEvent.ACTION_OUTSIDE) {
-                    if (IslandRepository.state.value.mode == IslandMode.EXPANDED_CARD) {
-                        IslandRepository.setExpanded(false)
-                    }
-                    return true
-                }
-                return super.onTouchEvent(event)
-            }
-        }.apply {
+        val composeView = ComposeView(context).apply {
             setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnDetachedFromWindow)
             setViewTreeLifecycleOwner(lifecycleOwner)
             setViewTreeViewModelStoreOwner(lifecycleOwner)
             setViewTreeSavedStateRegistryOwner(lifecycleOwner)
+
+            setOnTouchListener { _, event ->
+                if (event.action == MotionEvent.ACTION_OUTSIDE) {
+                    if (IslandRepository.state.value.mode == IslandMode.EXPANDED_CARD) {
+                        IslandRepository.setExpanded(false)
+                    }
+                    true
+                } else {
+                    false
+                }
+            }
 
             setOnApplyWindowInsetsListener { view, insets ->
                 updateCutoutOffset(view, insets)
