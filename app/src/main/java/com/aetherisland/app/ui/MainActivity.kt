@@ -208,6 +208,7 @@ private fun AetherIslandMainScaffold(onReplayOnboarding: () -> Unit) {
             }
         }
     }
+    }
 }
 
 @Composable
