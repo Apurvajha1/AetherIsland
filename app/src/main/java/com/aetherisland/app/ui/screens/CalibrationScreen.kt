@@ -78,7 +78,7 @@ fun CalibrationScreen() {
             fontWeight = FontWeight.Bold
         )
         Text(
-            text = "Detected cutout offset: X=${islandState.cutoutCenterXOffsetPx}px, Top=${islandState.cutoutTopPx}px",
+            text = "Cutout offset: X=${islandState.cutoutCenterXOffsetPx}px · Status-bar barrier max: ${islandState.safeCompactMaxWidthDp.toInt()}dp",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )

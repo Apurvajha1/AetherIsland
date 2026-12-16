@@ -3,33 +3,35 @@
     android:height="108dp"
     android:viewportWidth="24"
     android:viewportHeight="24">
-    <!-- Antenna tip (cyan pixel) -->
-    <path android:fillColor="#38BDF8" android:pathData="M11,3h2v1h-2z" />
-    <path android:fillColor="#090D18" android:pathData="M11,4h2v1h-2z" />
+    <!-- Sunlit golden antenna tip & pixel sun sparkles -->
+    <path android:fillColor="#F59E0B" android:pathData="M11,3h2v1h-2z" />
+    <path android:fillColor="#FDE68A" android:pathData="M4,4h1v1h-1zM19,4h1v1h-1z" />
+    <path android:fillColor="#2B211B" android:pathData="M11,4h2v1h-2z" />
 
     <!-- Pixel-art rectangular head outline -->
-    <path android:fillColor="#090D18" android:pathData="M7,5h10v1h-10zM6,6h1v7h-1zM17,6h1v7h-1zM7,13h10v1h-10z" />
+    <path android:fillColor="#2B211B" android:pathData="M7,5h10v1h-10zM6,6h1v7h-1zM17,6h1v7h-1zM7,13h10v1h-10z" />
 
-    <!-- Head top highlight & slate frame -->
-    <path android:fillColor="#64748B" android:pathData="M7,6h10v1h-10z" />
-    <path android:fillColor="#334155" android:pathData="M7,7h1v6h-1zM16,7h1v6h-1zM8,12h8v1h-8z" />
+    <!-- Warm terracotta & peach pixel head -->
+    <path android:fillColor="#F3A683" android:pathData="M7,6h10v1h-10z" />
+    <path android:fillColor="#D97757" android:pathData="M7,7h1v6h-1zM16,7h1v6h-1zM8,12h8v1h-8z" />
 
-    <!-- Dark retro visor screen -->
-    <path android:fillColor="#0F172A" android:pathData="M8,7h8v5h-8z" />
+    <!-- Espresso visor screen -->
+    <path android:fillColor="#231915" android:pathData="M8,7h8v5h-8z" />
 
-    <!-- Expressive glowing cyan pixel eyes + white sparkle -->
-    <path android:fillColor="#38BDF8" android:pathData="M9,8h2v2h-2zM13,8h2v2h-2z" />
-    <path android:fillColor="#F8FAFC" android:pathData="M10,8h1v1h-1zM13,8h1v1h-1z" />
+    <!-- Glowing sunlit golden pixel eyes + cream sparkle -->
+    <path android:fillColor="#FDE68A" android:pathData="M9,8h2v2h-2zM13,8h2v2h-2z" />
+    <path android:fillColor="#FFFBF7" android:pathData="M10,8h1v1h-1zM13,8h1v1h-1z" />
 
-    <!-- Cute violet pixel cheeks / headphones -->
-    <path android:fillColor="#A855F7" android:pathData="M5,8h1v3h-1zM18,8h1v3h-1zM8,11h1v1h-1zM15,11h1v1h-1z" />
+    <!-- Coral cheeks & amber earcups -->
+    <path android:fillColor="#F59E0B" android:pathData="M5,8h1v3h-1zM18,8h1v3h-1z" />
+    <path android:fillColor="#E05D44" android:pathData="M8,11h1v1h-1zM15,11h1v1h-1z" />
 
     <!-- Torso & retro pixel arms -->
-    <path android:fillColor="#090D18" android:pathData="M7,14h10v1h-10zM6,15h1v3h-1zM17,15h1v3h-1zM7,18h10v1h-10z" />
-    <path android:fillColor="#334155" android:pathData="M7,15h2v3h-2zM15,15h2v3h-2zM9,17h6v1h-6z" />
-    <path android:fillColor="#A855F7" android:pathData="M9,15h6v2h-6z" />
-    <path android:fillColor="#38BDF8" android:pathData="M11,15h2v1h-2z" />
+    <path android:fillColor="#2B211B" android:pathData="M7,14h10v1h-10zM6,15h1v3h-1zM17,15h1v3h-1zM7,18h10v1h-10z" />
+    <path android:fillColor="#D97757" android:pathData="M7,15h2v3h-2zM15,15h2v3h-2zM9,17h6v1h-6z" />
+    <path android:fillColor="#F59E0B" android:pathData="M9,15h6v2h-6z" />
+    <path android:fillColor="#FDE68A" android:pathData="M11,15h2v1h-2z" />
 
     <!-- Retro pixel boots -->
-    <path android:fillColor="#090D18" android:pathData="M8,19h2v1h-2zM14,19h2v1h-2zM7,20h3v1h-3zM14,20h3v1h-3z" />
+    <path android:fillColor="#2B211B" android:pathData="M8,19h2v1h-2zM14,19h2v1h-2zM7,20h3v1h-3zM14,20h3v1h-3z" />
 </vector>

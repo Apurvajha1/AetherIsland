@@ -3,16 +3,16 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- Deep obsidian rectangular retro backdrop -->
+    <!-- Warm sunlit cream rectangular backdrop -->
     <path
-        android:fillColor="#080C18"
+        android:fillColor="#FAF3E8"
         android:pathData="M0,0h108v108h-108z" />
-    <!-- Subtle retro pixel grid blocks -->
+    <!-- Subtle warm linen pixel-grid blocks -->
     <path
-        android:fillColor="#0F172A"
+        android:fillColor="#F1E5D3"
         android:pathData="M0,0h27v27h-27zM54,0h27v27h-27zM27,27h27v27h-27zM81,27h27v27h-27zM0,54h27v27h-27zM54,54h27v27h-27zM27,81h27v27h-27zM81,81h27v27h-27z" />
-    <!-- Pixel corner accent -->
+    <!-- Golden sunlit pixel corner accents -->
     <path
-        android:fillColor="#16233E"
+        android:fillColor="#FDE68A"
         android:pathData="M9,9h9v9h-9zM90,9h9v9h-9zM9,90h9v9h-9zM90,90h9v9h-9z" />
 </vector>

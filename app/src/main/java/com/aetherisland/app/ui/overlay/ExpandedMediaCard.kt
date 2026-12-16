@@ -3,11 +3,13 @@ package com.aetherisland.app.ui.overlay
 import android.os.SystemClock
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -23,9 +25,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.basicMarquee
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.Forward10
 import androidx.compose.material.icons.rounded.Headphones
 import androidx.compose.material.icons.rounded.Pause
@@ -107,6 +110,12 @@ fun ExpandedMediaCard(
         label = "artBreath"
     )
 
+    val favScale by animateFloatAsState(
+        targetValue = if (media.isFavorite) 1.18f else 1.0f,
+        animationSpec = SpringPhysics.PillFloatSpec,
+        label = "favScale"
+    )
+
     Column(
         modifier = Modifier.fillMaxSize(),
         verticalArrangement = Arrangement.SpaceBetween
@@ -130,12 +139,12 @@ fun ExpandedMediaCard(
                     modifier = Modifier
                         .size(70.dp)
                         .graphicsLayer {
-                            scaleX = artBreath * 1.15f
-                            scaleY = artBreath * 1.15f
+                            scaleX = artBreath * 1.16f
+                            scaleY = artBreath * 1.16f
                         }
                         .background(
                             Brush.radialGradient(
-                                listOf(dominant.copy(alpha = 0.55f), accent.copy(alpha = 0.22f), Color.Transparent)
+                                listOf(dominant.copy(alpha = 0.58f), accent.copy(alpha = 0.24f), Color.Transparent)
                             ),
                             shape = CircleShape
                         )
@@ -148,7 +157,7 @@ fun ExpandedMediaCard(
                         contentDescription = media.album,
                         contentScale = ContentScale.Crop,
                         modifier = Modifier
-                            .size(62.dp)
+                            .size(64.dp)
                             .graphicsLayer {
                                 scaleX = artBreath
                                 scaleY = artBreath
@@ -158,7 +167,7 @@ fun ExpandedMediaCard(
                             .border(
                                 1.dp,
                                 Brush.verticalGradient(
-                                    listOf(Color.White.copy(alpha = 0.42f), dominant.copy(alpha = 0.20f))
+                                    listOf(Color.White.copy(alpha = 0.44f), dominant.copy(alpha = 0.22f))
                                 ),
                                 RoundedCornerShape(16.dp)
                             )
@@ -166,14 +175,14 @@ fun ExpandedMediaCard(
                 } else {
                     Box(
                         modifier = Modifier
-                            .size(62.dp)
+                            .size(64.dp)
                             .clip(RoundedCornerShape(16.dp))
                             .background(
                                 Brush.linearGradient(
-                                    listOf(dominant.copy(alpha = 0.42f), accent.copy(alpha = 0.24f))
+                                    listOf(dominant.copy(alpha = 0.46f), accent.copy(alpha = 0.28f))
                                 )
                             )
-                            .border(1.dp, Color.White.copy(alpha = 0.2f), RoundedCornerShape(16.dp)),
+                            .border(1.dp, Color.White.copy(alpha = 0.22f), RoundedCornerShape(16.dp)),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
@@ -200,7 +209,7 @@ fun ExpandedMediaCard(
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
                     text = media.artist,
-                    color = Color.White.copy(alpha = 0.74f),
+                    color = Color.White.copy(alpha = 0.76f),
                     fontSize = 12.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
@@ -208,7 +217,7 @@ fun ExpandedMediaCard(
                 if (media.album.isNotBlank()) {
                     Text(
                         text = media.album,
-                        color = dominant.copy(alpha = 0.90f),
+                        color = dominant.copy(alpha = 0.92f),
                         fontSize = 10.sp,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
@@ -216,16 +225,33 @@ fun ExpandedMediaCard(
                 }
             }
 
-            Spacer(modifier = Modifier.width(8.dp))
+            Spacer(modifier = Modifier.width(6.dp))
 
             WaveformVisualizer(
                 isPlaying = media.isPlaying,
                 animationsFrozen = animationsFrozen,
                 tintColor = dominant,
                 accentColor = accent,
-                width = 24.dp,
+                width = 22.dp,
                 height = 18.dp
             )
+
+            IconButton(
+                onClick = { MediaSessionTracker.toggleFavorite() },
+                modifier = Modifier.size(30.dp)
+            ) {
+                Icon(
+                    imageVector = if (media.isFavorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
+                    contentDescription = "Favorite song",
+                    tint = if (media.isFavorite) Color(0xFFF43F5E) else Color.White.copy(alpha = 0.75f),
+                    modifier = Modifier
+                        .size(18.dp)
+                        .graphicsLayer {
+                            scaleX = favScale
+                            scaleY = favScale
+                        }
+                )
+            }
 
             IconButton(onClick = onClose, modifier = Modifier.size(28.dp)) {
                 Icon(Icons.Rounded.Close, contentDescription = "Collapse", tint = Color.White.copy(alpha = 0.7f), modifier = Modifier.size(16.dp))
@@ -290,9 +316,9 @@ fun ExpandedMediaCard(
                     .size(44.dp)
                     .clip(CircleShape)
                     .background(
-                        Brush.linearGradient(listOf(dominant.copy(alpha = 0.45f), accent.copy(alpha = 0.35f)))
+                        Brush.linearGradient(listOf(dominant.copy(alpha = 0.50f), accent.copy(alpha = 0.38f)))
                     )
-                    .border(1.dp, Color.White.copy(alpha = 0.28f), CircleShape)
+                    .border(1.dp, Color.White.copy(alpha = 0.30f), CircleShape)
                     .clickable { MediaSessionTracker.togglePlayPause() },
                 contentAlignment = Alignment.Center
             ) {

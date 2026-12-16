@@ -21,6 +21,7 @@ import com.aetherisland.app.domain.model.IslandMode
 import com.aetherisland.app.domain.repository.IslandRepository
 import com.aetherisland.app.service.ServiceLifecycleOwner
 import kotlinx.coroutines.delay
+import kotlin.math.abs
 import kotlin.math.roundToInt
 
 class OverlayWindowManager(
@@ -33,6 +34,7 @@ class OverlayWindowManager(
     private var lastFocusableState: Boolean? = null
     private var lastWatchOutsideState: Boolean? = null
     private var lastExpandedBounds: Boolean? = null
+    private var cutoutMeasured = false
 
     private fun dpToPx(dp: Float): Int =
         (dp * context.resources.displayMetrics.density).roundToInt()
@@ -46,9 +48,10 @@ class OverlayWindowManager(
             WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
             WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS
 
+        // Keep width fixed at 372dp forever so WindowManager never re-centers or jumps horizontally
         val params = WindowManager.LayoutParams(
-            dpToPx(172f),
-            dpToPx(56f),
+            dpToPx(372f),
+            dpToPx(50f),
             WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
             baseFlags,
             PixelFormat.TRANSLUCENT
@@ -80,8 +83,10 @@ class OverlayWindowManager(
                 }
             }
 
-            setOnApplyWindowInsetsListener { view, insets ->
-                updateCutoutOffset(view, insets)
+            setOnApplyWindowInsetsListener { _, insets ->
+                if (!cutoutMeasured) {
+                    measureCutoutOnce(insets)
+                }
                 insets
             }
 
@@ -96,17 +101,18 @@ class OverlayWindowManager(
                     islandState.isInlineReplyFocused,
                     islandState.config.offsetX,
                     islandState.config.offsetY,
-                    islandState.config.compactWidthDp,
                     islandState.config.compactHeightDp,
                     islandState.config.autoCenterCutout,
-                    islandState.cutoutCenterXOffsetPx,
-                    islandState.cutoutTopPx
+                    islandState.cutoutCenterXOffsetPx
                 ) {
-                    visibility = if (visible) View.VISIBLE else View.GONE
+                    val targetVis = if (visible) View.VISIBLE else View.GONE
+                    if (visibility != targetVis) {
+                        visibility = targetVis
+                    }
 
                     if (!isExpanded && lastExpandedBounds == true) {
-                        // Wait for collapse spring animation to settle before shrinking window bounds
-                        delay(380L)
+                        // Wait until the collapse spring finishes completely before shrinking window height
+                        delay(520L)
                     }
 
                     updateWindowLayout(
@@ -115,11 +121,9 @@ class OverlayWindowManager(
                         watchOutside = isExpanded,
                         configOffsetX = islandState.config.offsetX,
                         configOffsetY = islandState.config.offsetY,
-                        compactWidthDp = islandState.config.compactWidthDp,
                         compactHeightDp = islandState.config.compactHeightDp,
                         autoCenter = islandState.config.autoCenterCutout,
-                        cutoutOffsetX = islandState.cutoutCenterXOffsetPx,
-                        cutoutTopPx = islandState.cutoutTopPx
+                        cutoutOffsetX = islandState.cutoutCenterXOffsetPx
                     )
                 }
 
@@ -143,21 +147,35 @@ class OverlayWindowManager(
         lastFocusableState = null
         lastWatchOutsideState = null
         lastExpandedBounds = null
+        cutoutMeasured = false
     }
 
-    private fun updateCutoutOffset(view: View, insets: WindowInsets) {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) return
+    private fun measureCutoutOnce(insets: WindowInsets) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) {
+            cutoutMeasured = true
+            return
+        }
         val cutout = insets.displayCutout ?: return
         val rects = cutout.boundingRects
         if (rects.isEmpty()) return
 
-        val screenWidth = context.resources.displayMetrics.widthPixels
+        val metrics = context.resources.displayMetrics
+        val screenWidthPx = metrics.widthPixels
+        val screenWidthDp = screenWidthPx / metrics.density
         val primaryRect = rects.first()
         val cutoutCenterX = primaryRect.centerX()
-        val deltaFromScreenCenter = cutoutCenterX - (screenWidth / 2)
+        val deltaFromScreenCenter = cutoutCenterX - (screenWidthPx / 2)
+        val clampedDeltaX = if (abs(deltaFromScreenCenter) <= 6) 0 else deltaFromScreenCenter
+        val cutoutWidthDp = primaryRect.width() / metrics.density
+
+        val safeBarrierWidthDp = (screenWidthDp * 0.40f)
+            .coerceIn((cutoutWidthDp + 68f).coerceAtMost(156f), 156f)
+
+        cutoutMeasured = true
         IslandRepository.updateCutoutGeometry(
-            centerXOffsetPx = deltaFromScreenCenter,
-            topPx = primaryRect.top.coerceAtLeast(0)
+            centerXOffsetPx = clampedDeltaX,
+            topPx = primaryRect.top.coerceAtLeast(0),
+            safeMaxWidthDp = safeBarrierWidthDp
         )
     }
 
@@ -167,27 +185,23 @@ class OverlayWindowManager(
         watchOutside: Boolean,
         configOffsetX: Int,
         configOffsetY: Int,
-        compactWidthDp: Float,
         compactHeightDp: Float,
         autoCenter: Boolean,
-        cutoutOffsetX: Int,
-        cutoutTopPx: Int
+        cutoutOffsetX: Int
     ) {
         val view = rootView ?: return
         val params = layoutParams ?: return
 
-        val targetWidthPx = if (isExpanded) dpToPx(384f) else dpToPx(compactWidthDp + 44f)
-        val targetHeightPx = if (isExpanded) dpToPx(248f) else dpToPx(compactHeightDp + 24f)
-
+        val targetHeightPx = if (isExpanded) dpToPx(248f) else dpToPx(compactHeightDp + 18f)
         val targetX = (if (autoCenter) cutoutOffsetX else 0) + configOffsetX
-        val targetY = (if (autoCenter && cutoutTopPx > 0) cutoutTopPx else 0) + configOffsetY
+        val targetY = configOffsetY
 
-        val boundsChanged = params.width != targetWidthPx || params.height != targetHeightPx
+        val heightChanged = params.height != targetHeightPx
         val flagsChanged = lastFocusableState != wantsKeyboardFocus ||
             lastWatchOutsideState != watchOutside
         val posChanged = params.x != targetX || params.y != targetY
 
-        if (!boundsChanged && !flagsChanged && !posChanged) return
+        if (!heightChanged && !flagsChanged && !posChanged) return
 
         lastExpandedBounds = isExpanded
         lastFocusableState = wantsKeyboardFocus
@@ -204,7 +218,6 @@ class OverlayWindowManager(
             flags = flags or WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH
         }
 
-        params.width = targetWidthPx
         params.height = targetHeightPx
         params.flags = flags
         params.x = targetX

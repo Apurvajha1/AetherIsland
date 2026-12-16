@@ -26,13 +26,15 @@ object IslandRepository {
     private val inlineReplyFocused = MutableStateFlow(false)
     private val cutoutCenterXOffsetPx = MutableStateFlow(0)
     private val cutoutTopPx = MutableStateFlow(0)
+    private val safeCompactMaxWidthDp = MutableStateFlow(152f)
 
     private data class CutoutAndPowerState(
         val expanded: Boolean,
         val frozen: Boolean,
         val replyFocused: Boolean,
         val cutoutX: Int,
-        val cutoutTop: Int
+        val cutoutTop: Int,
+        val safeMaxWidthDp: Float
     )
 
     private val uiFlagsFlow = combine(
@@ -40,9 +42,17 @@ object IslandRepository {
         animationsFrozen,
         inlineReplyFocused,
         cutoutCenterXOffsetPx,
-        cutoutTopPx
-    ) { expanded, frozen, replyFocused, cutoutX, cutoutTop ->
-        CutoutAndPowerState(expanded, frozen, replyFocused, cutoutX, cutoutTop)
+        cutoutTopPx,
+        safeCompactMaxWidthDp
+    ) { values ->
+        CutoutAndPowerState(
+            expanded = values[0] as Boolean,
+            frozen = values[1] as Boolean,
+            replyFocused = values[2] as Boolean,
+            cutoutX = values[3] as Int,
+            cutoutTop = values[4] as Int,
+            safeMaxWidthDp = values[5] as Float
+        )
     }
 
     val state: StateFlow<IslandState> = combine(
@@ -56,7 +66,8 @@ object IslandRepository {
                 config = config,
                 animationsFrozen = flags.frozen,
                 cutoutCenterXOffsetPx = flags.cutoutX,
-                cutoutTopPx = flags.cutoutTop
+                cutoutTopPx = flags.cutoutTop,
+                safeCompactMaxWidthDp = flags.safeMaxWidthDp
             )
         }
 
@@ -96,7 +107,8 @@ object IslandRepository {
             animationsFrozen = flags.frozen || !config.animationsEnabled,
             isInlineReplyFocused = flags.replyFocused,
             cutoutCenterXOffsetPx = flags.cutoutX,
-            cutoutTopPx = flags.cutoutTop
+            cutoutTopPx = flags.cutoutTop,
+            safeCompactMaxWidthDp = flags.safeMaxWidthDp
         )
     }.stateIn(
         scope = scope,
@@ -180,8 +192,9 @@ object IslandRepository {
         inlineReplyFocused.value = focused
     }
 
-    fun updateCutoutGeometry(centerXOffsetPx: Int, topPx: Int) {
+    fun updateCutoutGeometry(centerXOffsetPx: Int, topPx: Int, safeMaxWidthDp: Float) {
         cutoutCenterXOffsetPx.value = centerXOffsetPx
         cutoutTopPx.value = topPx
+        safeCompactMaxWidthDp.value = safeMaxWidthDp
     }
 }

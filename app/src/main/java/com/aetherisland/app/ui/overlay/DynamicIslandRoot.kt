@@ -8,14 +8,17 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -60,15 +63,21 @@ fun DynamicIslandRoot(state: IslandState) {
     val primary = state.primaryActivity
     val focusManager = LocalFocusManager.current
 
+    val safeCompactWidth = if (config.autoCenterCutout) {
+        minOf(config.compactWidthDp, state.safeCompactMaxWidthDp)
+    } else {
+        config.compactWidthDp
+    }
+
     val targetWidth = when (state.mode) {
-        IslandMode.EXPANDED_CARD -> 356.dp
-        IslandMode.SPLIT_DUAL_PILL -> (config.compactWidthDp + 24f).coerceAtMost(176f).dp
-        IslandMode.COMPACT_PILL -> config.compactWidthDp.dp
+        IslandMode.EXPANDED_CARD -> 352.dp
+        IslandMode.SPLIT_DUAL_PILL -> (safeCompactWidth + 16f).coerceAtMost(state.safeCompactMaxWidthDp + 12f).dp
+        IslandMode.COMPACT_PILL -> safeCompactWidth.dp
         IslandMode.HIDDEN -> 0.dp
     }
     val targetHeight = when (state.mode) {
         IslandMode.EXPANDED_CARD -> when (primary) {
-            is LiveActivity.MediaPlayback -> 212.dp
+            is LiveActivity.MediaPlayback -> 216.dp
             is LiveActivity.NotificationAlert -> if (primary.directReply != null) 178.dp else 142.dp
             else -> 142.dp
         }
@@ -85,7 +94,7 @@ fun DynamicIslandRoot(state: IslandState) {
 
     var isPressed by remember { mutableStateOf(false) }
     val pressScale by animateFloatAsState(
-        targetValue = if (isPressed) 0.955f else 1.0f,
+        targetValue = if (isPressed && !isExpanded) 0.955f else 1.0f,
         animationSpec = SpringPhysics.PillFloatSpec,
         label = "press"
     )
@@ -110,17 +119,8 @@ fun DynamicIslandRoot(state: IslandState) {
     }
     val animSurfaceTint by animateColorAsState(targetValue = targetSurfaceTint, animationSpec = SpringPhysics.ColorSpec, label = "tint")
 
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-        modifier = Modifier
-            .padding(horizontal = 8.dp, vertical = 2.dp)
-            .offset { IntOffset(smoothDragX.roundToInt(), smoothDragY.roundToInt()) }
-            .graphicsLayer {
-                compositingStrategy = CompositingStrategy.Offscreen
-                scaleX = pressScale
-                scaleY = pressScale
-                alpha = swipeAlpha
-            }
+    val gestureModifier = if (!isExpanded) {
+        Modifier
             .pointerInput(state.mode, primary.id) {
                 detectTapGestures(
                     onPress = {
@@ -128,36 +128,15 @@ fun DynamicIslandRoot(state: IslandState) {
                         tryAwaitRelease()
                         isPressed = false
                     },
-                    onTap = {
-                        if (!isExpanded) {
-                            IslandRepository.setExpanded(true)
-                        } else {
-                            focusManager.clearFocus()
-                            IslandRepository.setInlineReplyFocused(false)
-                            IslandRepository.setExpanded(false)
-                        }
-                    },
-                    onLongPress = {
-                        focusManager.clearFocus()
-                        IslandRepository.setInlineReplyFocused(false)
-                        IslandRepository.setExpanded(!isExpanded)
-                    }
+                    onTap = { IslandRepository.setExpanded(true) },
+                    onLongPress = { IslandRepository.setExpanded(true) }
                 )
             }
             .pointerInput(state.mode, primary.id) {
                 detectDragGestures(
                     onDragEnd = {
-                        when {
-                            dragOffsetY < -44f && isExpanded -> {
-                                focusManager.clearFocus()
-                                IslandRepository.setInlineReplyFocused(false)
-                                IslandRepository.setExpanded(false)
-                            }
-                            abs(dragOffsetX) > 95f -> {
-                                focusManager.clearFocus()
-                                IslandRepository.setInlineReplyFocused(false)
-                                IslandRepository.removeActivity(primary.id)
-                            }
+                        if (abs(dragOffsetX) > 90f) {
+                            IslandRepository.removeActivity(primary.id)
                         }
                         dragOffsetX = 0f
                         dragOffsetY = 0f
@@ -169,77 +148,118 @@ fun DynamicIslandRoot(state: IslandState) {
                     onDrag = { change, dragAmount ->
                         change.consume()
                         dragOffsetX = (dragOffsetX + dragAmount.x).coerceIn(-160f, 160f)
-                        dragOffsetY = (dragOffsetY + dragAmount.y).coerceIn(-90f, 36f)
                     }
                 )
             }
-    ) {
-        LaunchedEffect(state.mode) {
-            if (!isExpanded) {
-                focusManager.clearFocus()
-                IslandRepository.setInlineReplyFocused(false)
-            }
-        }
-
-        LaunchedEffect(primary.id) {
-            if (primary is LiveActivity.HardwarePopup) {
-                val remaining = (primary.expiresAtMs - System.currentTimeMillis()).coerceAtLeast(800L)
-                delay(remaining)
-                IslandRepository.removeActivity(primary.id)
-            }
-        }
-
-        val pillShape = RoundedCornerShape(animRadius)
-        val borderBrush = Brush.verticalGradient(
-            listOf(animBorderTop, Color.White.copy(alpha = 0.06f))
-        )
-
-        Box(
-            modifier = Modifier
-                .size(animWidth, animHeight)
-                .graphicsLayer {
-                    shape = pillShape
-                    clip = true
-                }
-                .background(Color.Black)
-                .background(
-                    Brush.verticalGradient(
-                        listOf(animSurfaceTint.copy(alpha = 0.56f), Color.Black.copy(alpha = 0.96f))
-                    )
-                )
-                .border(width = 1.dp, brush = borderBrush, shape = pillShape)
-                .padding(horizontal = if (isExpanded) 16.dp else 10.dp, vertical = if (isExpanded) 14.dp else 3.dp),
-            contentAlignment = Alignment.Center
-        ) {
-            AnimatedContent(
-                targetState = Triple(isExpanded, isSplit, primary.id),
-                transitionSpec = {
-                    fadeIn(tween(170, delayMillis = 45, easing = FastOutSlowInEasing)) togetherWith
-                        fadeOut(tween(95, easing = FastOutSlowInEasing))
+    } else {
+        Modifier.pointerInput(state.mode, primary.id) {
+            detectVerticalDragGestures(
+                onDragEnd = {
+                    if (dragOffsetY < -36f) {
+                        focusManager.clearFocus()
+                        IslandRepository.setInlineReplyFocused(false)
+                        IslandRepository.setExpanded(false)
+                    }
+                    dragOffsetY = 0f
                 },
-                label = "island_content"
-            ) { (expanded, split, _) ->
-                when {
-                    expanded -> ExpandedActivityHost(
-                        activity = primary,
-                        animationsFrozen = state.animationsFrozen,
-                        onClose = {
-                            focusManager.clearFocus()
-                            IslandRepository.setInlineReplyFocused(false)
-                            IslandRepository.setExpanded(false)
-                        }
+                onDragCancel = { dragOffsetY = 0f },
+                onVerticalDrag = { change, dragAmount ->
+                    if (dragAmount < 0f || dragOffsetY < 0f) {
+                        change.consume()
+                        dragOffsetY = (dragOffsetY + dragAmount).coerceIn(-80f, 0f)
+                    }
+                }
+            )
+        }
+    }
+
+    // Center inside the fixed 372dp window so it never jumps horizontally
+    Box(
+        modifier = Modifier.fillMaxWidth(),
+        contentAlignment = Alignment.TopCenter
+    ) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            modifier = Modifier
+                .padding(top = 2.dp)
+                .offset { IntOffset(smoothDragX.roundToInt(), smoothDragY.roundToInt()) }
+                .graphicsLayer {
+                    compositingStrategy = CompositingStrategy.Offscreen
+                    scaleX = pressScale
+                    scaleY = pressScale
+                    alpha = swipeAlpha
+                }
+                .then(gestureModifier)
+        ) {
+            LaunchedEffect(state.mode) {
+                if (!isExpanded) {
+                    focusManager.clearFocus()
+                    IslandRepository.setInlineReplyFocused(false)
+                }
+            }
+
+            LaunchedEffect(primary.id) {
+                if (primary is LiveActivity.HardwarePopup) {
+                    val remaining = (primary.expiresAtMs - System.currentTimeMillis()).coerceAtLeast(800L)
+                    delay(remaining)
+                    IslandRepository.removeActivity(primary.id)
+                }
+            }
+
+            val pillShape = RoundedCornerShape(animRadius)
+            val borderBrush = Brush.verticalGradient(
+                listOf(animBorderTop, Color.White.copy(alpha = 0.06f))
+            )
+
+            Box(
+                modifier = Modifier
+                    .size(animWidth, animHeight)
+                    .graphicsLayer {
+                        shape = pillShape
+                        clip = true
+                    }
+                    .background(Color.Black)
+                    .background(
+                        Brush.verticalGradient(
+                            listOf(animSurfaceTint.copy(alpha = 0.56f), Color.Black.copy(alpha = 0.96f))
+                        )
                     )
-                    split && state.secondaryActivity != null -> SplitDualPillContent(
-                        primary = primary,
-                        secondary = state.secondaryActivity,
-                        cutoutGapDp = config.cutoutGapDp.dp,
-                        animationsFrozen = state.animationsFrozen
-                    )
-                    else -> CompactPillContent(
-                        activity = primary,
-                        cutoutGapDp = config.cutoutGapDp.dp,
-                        animationsFrozen = state.animationsFrozen
-                    )
+                    .border(width = 1.dp, brush = borderBrush, shape = pillShape)
+                    .padding(horizontal = if (isExpanded) 16.dp else 10.dp, vertical = if (isExpanded) 14.dp else 3.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                AnimatedContent(
+                    targetState = Triple(isExpanded, isSplit, primary.id),
+                    transitionSpec = {
+                        (fadeIn(tween(180, delayMillis = 40, easing = FastOutSlowInEasing)) +
+                            scaleIn(initialScale = 0.94f, animationSpec = tween(200, delayMillis = 40, easing = FastOutSlowInEasing))) togetherWith
+                            (fadeOut(tween(100, easing = FastOutSlowInEasing)) +
+                                scaleOut(targetScale = 0.94f, animationSpec = tween(100, easing = FastOutSlowInEasing)))
+                    },
+                    label = "island_content"
+                ) { (expanded, split, _) ->
+                    when {
+                        expanded -> ExpandedActivityHost(
+                            activity = primary,
+                            animationsFrozen = state.animationsFrozen,
+                            onClose = {
+                                focusManager.clearFocus()
+                                IslandRepository.setInlineReplyFocused(false)
+                                IslandRepository.setExpanded(false)
+                            }
+                        )
+                        split && state.secondaryActivity != null -> SplitDualPillContent(
+                            primary = primary,
+                            secondary = state.secondaryActivity,
+                            cutoutGapDp = config.cutoutGapDp.dp,
+                            animationsFrozen = state.animationsFrozen
+                        )
+                        else -> CompactPillContent(
+                            activity = primary,
+                            cutoutGapDp = config.cutoutGapDp.dp,
+                            animationsFrozen = state.animationsFrozen
+                        )
+                    }
                 }
             }
         }

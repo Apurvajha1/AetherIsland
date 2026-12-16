@@ -81,7 +81,7 @@ sealed interface LiveActivity {
         val subtitle: String = "",
         val batteryPercent: Int? = null,
         val wattageWatts: Float? = null,
-        val accentColor: Int = 0xFF38BDF8.toInt(),
+        val accentColor: Int = 0xFFF59E0B.toInt(),
         val expiresAtMs: Long = System.currentTimeMillis() + 3400L
     ) : LiveActivity
 
@@ -120,10 +120,11 @@ sealed interface LiveActivity {
         val artist: String,
         val album: String = "",
         val albumArt: Bitmap? = null,
-        val dominantColor: Int = 0xFF38BDF8.toInt(),
-        val accentColor: Int = 0xFFA855F7.toInt(),
-        val surfaceTintColor: Int = 0xFF0E1522.toInt(),
+        val dominantColor: Int = 0xFFD97757.toInt(),
+        val accentColor: Int = 0xFFF59E0B.toInt(),
+        val surfaceTintColor: Int = 0xFF1E1410.toInt(),
         val isPlaying: Boolean = false,
+        val isFavorite: Boolean = false,
         val positionMs: Long = 0L,
         val durationMs: Long = 0L,
         val playbackSpeed: Float = 1.0f,
@@ -160,7 +161,7 @@ sealed interface LiveActivity {
         val directReply: DirectReplyAction? = null,
         val markReadIntent: PendingIntent? = null,
         val contentIntent: PendingIntent? = null,
-        val accentColor: Int = 0xFF38BDF8.toInt()
+        val accentColor: Int = 0xFFD97757.toInt()
     ) : LiveActivity
 }
 
@@ -169,11 +170,11 @@ data class IslandConfig(
     val enabled: Boolean = true,
     val onboardingCompleted: Boolean = false,
     val offsetX: Int = 0,
-    val offsetY: Int = 4,
-    val compactWidthDp: Float = 128f,
-    val compactHeightDp: Float = 30f,
+    val offsetY: Int = 6,
+    val compactWidthDp: Float = 136f,
+    val compactHeightDp: Float = 32f,
     val cutoutGapDp: Float = 32f,
-    val cornerRadiusDp: Float = 20f,
+    val cornerRadiusDp: Float = 22f,
     val autoCenterCutout: Boolean = true,
     val enableMedia: Boolean = true,
     val enableCalls: Boolean = true,
@@ -197,5 +198,6 @@ data class IslandState(
     val animationsFrozen: Boolean = false,
     val isInlineReplyFocused: Boolean = false,
     val cutoutCenterXOffsetPx: Int = 0,
-    val cutoutTopPx: Int = 0
+    val cutoutTopPx: Int = 0,
+    val safeCompactMaxWidthDp: Float = 152f
 )

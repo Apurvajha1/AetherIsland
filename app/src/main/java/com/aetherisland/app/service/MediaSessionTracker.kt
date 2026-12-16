@@ -3,13 +3,16 @@ package com.aetherisland.app.service
 import android.content.ComponentName
 import android.content.Context
 import android.graphics.Bitmap
+import android.media.AudioManager
 import android.media.MediaMetadata
+import android.media.Rating
 import android.media.session.MediaController
 import android.media.session.MediaSessionManager
 import android.media.session.PlaybackState
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import android.view.KeyEvent
 import androidx.palette.graphics.Palette
 import com.aetherisland.app.domain.model.LiveActivity
 import com.aetherisland.app.domain.repository.IslandRepository
@@ -54,6 +57,7 @@ class MediaSessionTracker(
     }
 
     fun start() {
+        appContext = context.applicationContext
         val manager = sessionManager ?: return
         try {
             manager.addOnActiveSessionsChangedListener(
@@ -150,9 +154,11 @@ class MediaSessionTracker(
         val speed = playbackState?.playbackSpeed?.takeIf { it > 0f } ?: 1.0f
         val updateElapsed = playbackState?.lastPositionUpdateTime?.takeIf { it > 0L }
             ?: SystemClock.elapsedRealtime()
+        val isFav = favoriteKeys.contains("$title|$artist")
 
         val rawBitmap = metadata?.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART)
             ?: metadata?.getBitmap(MediaMetadata.METADATA_KEY_ART)
+            ?: metadata?.getBitmap(MediaMetadata.METADATA_KEY_DISPLAY_ICON)
         val scaledArt = rawBitmap?.let { scaleBitmap(it, 240) }
 
         if (scaledArt != null) {
@@ -161,7 +167,7 @@ class MediaSessionTracker(
                 lastArtHash = artHash
                 extractPaletteColorsAsync(
                     scaledArt, controller, title, artist, album,
-                    isPlaying, positionMs, durationMs, speed, updateElapsed
+                    isPlaying, isFav, positionMs, durationMs, speed, updateElapsed
                 )
             }
         } else {
@@ -182,6 +188,7 @@ class MediaSessionTracker(
                 accentColor = cachedAccentColor,
                 surfaceTintColor = cachedSurfaceTintColor,
                 isPlaying = isPlaying,
+                isFavorite = isFav,
                 positionMs = positionMs,
                 durationMs = durationMs,
                 playbackSpeed = speed,
@@ -199,6 +206,7 @@ class MediaSessionTracker(
         artist: String,
         album: String,
         isPlaying: Boolean,
+        isFavorite: Boolean,
         positionMs: Long,
         durationMs: Long,
         speed: Float,
@@ -230,6 +238,7 @@ class MediaSessionTracker(
                         accentColor = cachedAccentColor,
                         surfaceTintColor = cachedSurfaceTintColor,
                         isPlaying = isPlaying,
+                        isFavorite = isFavorite,
                         positionMs = positionMs,
                         durationMs = durationMs,
                         playbackSpeed = speed,
@@ -257,38 +266,132 @@ class MediaSessionTracker(
 
     companion object {
         const val MEDIA_ACTIVITY_ID = "media_session_active"
-        private const val DEFAULT_DOMINANT = 0xFF38BDF8.toInt()
-        private const val DEFAULT_ACCENT = 0xFFA855F7.toInt()
-        private const val DEFAULT_SURFACE_TINT = 0xFF0E1522.toInt()
+        private const val DEFAULT_DOMINANT = 0xFFD97757.toInt()
+        private const val DEFAULT_ACCENT = 0xFFF59E0B.toInt()
+        private const val DEFAULT_SURFACE_TINT = 0xFF1E1410.toInt()
+
+        private var appContext: Context? = null
+        private val favoriteKeys = mutableSetOf<String>()
+
+        private fun getActiveMediaActivity(): LiveActivity.MediaPlayback? {
+            return IslandRepository.state.value.allActivities
+                .filterIsInstance<LiveActivity.MediaPlayback>()
+                .firstOrNull()
+        }
+
+        private fun dispatchMediaKey(keyCode: Int) {
+            val ctx = appContext ?: return
+            val audioManager = ctx.getSystemService(Context.AUDIO_SERVICE) as? AudioManager ?: return
+            val now = SystemClock.uptimeMillis()
+            audioManager.dispatchMediaKeyEvent(KeyEvent(now, now, KeyEvent.ACTION_DOWN, keyCode, 0))
+            audioManager.dispatchMediaKeyEvent(KeyEvent(now, now, KeyEvent.ACTION_UP, keyCode, 0))
+        }
 
         fun togglePlayPause() {
-            val controller = IslandNotificationListener.mediaTracker?.activeController ?: return
-            val state = controller.playbackState?.state
-            if (state == PlaybackState.STATE_PLAYING || state == PlaybackState.STATE_BUFFERING) {
-                controller.transportControls.pause()
+            val tracker = IslandNotificationListener.mediaTracker
+            if (tracker?.activeController == null) {
+                tracker?.refresh()
+            }
+            val controller = tracker?.activeController
+            val current = getActiveMediaActivity()
+
+            if (controller != null) {
+                val state = controller.playbackState?.state
+                val playing = state == PlaybackState.STATE_PLAYING || state == PlaybackState.STATE_BUFFERING
+                if (playing) {
+                    controller.transportControls.pause()
+                } else {
+                    controller.transportControls.play()
+                }
+                if (current != null) {
+                    IslandRepository.upsertActivity(
+                        current.copy(
+                            isPlaying = !playing,
+                            lastPositionUpdateElapsedMs = SystemClock.elapsedRealtime()
+                        )
+                    )
+                }
             } else {
-                controller.transportControls.play()
+                dispatchMediaKey(KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE)
+                if (current != null) {
+                    IslandRepository.upsertActivity(
+                        current.copy(
+                            isPlaying = !current.isPlaying,
+                            lastPositionUpdateElapsedMs = SystemClock.elapsedRealtime()
+                        )
+                    )
+                }
             }
         }
 
         fun skipToNext() {
-            IslandNotificationListener.mediaTracker?.activeController?.transportControls?.skipToNext()
+            val tracker = IslandNotificationListener.mediaTracker
+            if (tracker?.activeController == null) tracker?.refresh()
+            val controller = tracker?.activeController
+            if (controller != null) {
+                controller.transportControls.skipToNext()
+            } else {
+                dispatchMediaKey(KeyEvent.KEYCODE_MEDIA_NEXT)
+                val current = getActiveMediaActivity() ?: return
+                IslandRepository.upsertActivity(
+                    current.copy(positionMs = 0L, lastPositionUpdateElapsedMs = SystemClock.elapsedRealtime())
+                )
+            }
         }
 
         fun skipToPrevious() {
-            IslandNotificationListener.mediaTracker?.activeController?.transportControls?.skipToPrevious()
+            val tracker = IslandNotificationListener.mediaTracker
+            if (tracker?.activeController == null) tracker?.refresh()
+            val controller = tracker?.activeController
+            if (controller != null) {
+                controller.transportControls.skipToPrevious()
+            } else {
+                dispatchMediaKey(KeyEvent.KEYCODE_MEDIA_PREVIOUS)
+                val current = getActiveMediaActivity() ?: return
+                IslandRepository.upsertActivity(
+                    current.copy(positionMs = 0L, lastPositionUpdateElapsedMs = SystemClock.elapsedRealtime())
+                )
+            }
+        }
+
+        fun toggleFavorite() {
+            val current = getActiveMediaActivity() ?: return
+            val key = "${current.title}|${current.artist}"
+            val nextFav = !current.isFavorite
+            if (nextFav) favoriteKeys.add(key) else favoriteKeys.remove(key)
+
+            IslandRepository.upsertActivity(current.copy(isFavorite = nextFav))
+
+            val controller = IslandNotificationListener.mediaTracker?.activeController ?: return
+            try {
+                val customFav = controller.playbackState?.customActions?.firstOrNull { action ->
+                    val label = action.name.toString().lowercase()
+                    val id = action.action.lowercase()
+                    "like" in label || "heart" in label || "fav" in label ||
+                        "like" in id || "heart" in id || "fav" in id
+                }
+                if (customFav != null) {
+                    controller.transportControls.sendCustomAction(customFav, customFav.extras)
+                } else {
+                    controller.transportControls.setRating(Rating.newHeartRating(nextFav))
+                }
+            } catch (_: Exception) {
+            }
         }
 
         fun seekTo(positionMs: Long) {
-            val controller = IslandNotificationListener.mediaTracker?.activeController ?: return
-            controller.transportControls.seekTo(positionMs)
-            val current = IslandRepository.state.value.allActivities
-                .filterIsInstance<LiveActivity.MediaPlayback>()
-                .firstOrNull()
+            val current = getActiveMediaActivity()
+            val clamped = if (current != null && current.durationMs > 0L) {
+                positionMs.coerceIn(0L, current.durationMs)
+            } else {
+                positionMs.coerceAtLeast(0L)
+            }
+            val controller = IslandNotificationListener.mediaTracker?.activeController
+            controller?.transportControls?.seekTo(clamped)
             if (current != null) {
                 IslandRepository.upsertActivity(
                     current.copy(
-                        positionMs = positionMs,
+                        positionMs = clamped,
                         lastPositionUpdateElapsedMs = SystemClock.elapsedRealtime()
                     )
                 )
@@ -296,9 +399,7 @@ class MediaSessionTracker(
         }
 
         fun seekBy(deltaMs: Long) {
-            val current = IslandRepository.state.value.allActivities
-                .filterIsInstance<LiveActivity.MediaPlayback>()
-                .firstOrNull() ?: return
+            val current = getActiveMediaActivity() ?: return
             val elapsed = if (current.isPlaying) {
                 ((SystemClock.elapsedRealtime() - current.lastPositionUpdateElapsedMs) * current.playbackSpeed).toLong()
             } else {
