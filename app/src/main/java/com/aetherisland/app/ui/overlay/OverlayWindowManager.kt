@@ -9,6 +9,7 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.WindowInsets
 import android.view.WindowManager
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.platform.ComposeView
@@ -55,21 +56,22 @@ class OverlayWindowManager(
             }
         }
 
-        val composeView = object : ComposeView(context) {
-            override fun onTouchEvent(event: MotionEvent): Boolean {
-                if (event.action == MotionEvent.ACTION_OUTSIDE) {
-                    if (IslandRepository.state.value.mode == IslandMode.EXPANDED_CARD) {
-                        IslandRepository.setExpanded(false)
-                    }
-                    return true
-                }
-                return super.onTouchEvent(event)
-            }
-        }.apply {
+        val composeView = ComposeView(context).apply {
             setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnDetachedFromWindow)
             setViewTreeLifecycleOwner(lifecycleOwner)
             setViewTreeViewModelStoreOwner(lifecycleOwner)
             setViewTreeSavedStateRegistryOwner(lifecycleOwner)
+
+            setOnTouchListener { _, event ->
+                if (event.action == MotionEvent.ACTION_OUTSIDE) {
+                    if (IslandRepository.state.value.mode == IslandMode.EXPANDED_CARD) {
+                        IslandRepository.setExpanded(false)
+                    }
+                    true
+                } else {
+                    false
+                }
+            }
 
             setOnApplyWindowInsetsListener { view, insets ->
                 updateCutoutOffset(view, insets)
@@ -78,15 +80,30 @@ class OverlayWindowManager(
 
             setContent {
                 val islandState by IslandRepository.state.collectAsState()
-                updateWindowFlags(
-                    wantsKeyboardFocus = islandState.isInlineReplyFocused,
-                    watchOutside = islandState.mode == IslandMode.EXPANDED_CARD,
-                    configOffsetX = islandState.config.offsetX,
-                    configOffsetY = islandState.config.offsetY,
-                    autoCenter = islandState.config.autoCenterCutout,
-                    cutoutOffsetX = islandState.cutoutCenterXOffsetPx,
-                    cutoutTopPx = islandState.cutoutTopPx
-                )
+                val visible = islandState.mode != IslandMode.HIDDEN && islandState.primaryActivity != null
+
+                LaunchedEffect(
+                    visible,
+                    islandState.isInlineReplyFocused,
+                    islandState.mode,
+                    islandState.config.offsetX,
+                    islandState.config.offsetY,
+                    islandState.config.autoCenterCutout,
+                    islandState.cutoutCenterXOffsetPx,
+                    islandState.cutoutTopPx
+                ) {
+                    visibility = if (visible) View.VISIBLE else View.GONE
+                    updateWindowFlags(
+                        wantsKeyboardFocus = islandState.isInlineReplyFocused,
+                        watchOutside = islandState.mode == IslandMode.EXPANDED_CARD,
+                        configOffsetX = islandState.config.offsetX,
+                        configOffsetY = islandState.config.offsetY,
+                        autoCenter = islandState.config.autoCenterCutout,
+                        cutoutOffsetX = islandState.cutoutCenterXOffsetPx,
+                        cutoutTopPx = islandState.cutoutTopPx
+                    )
+                }
+
                 DynamicIslandRoot(state = islandState)
             }
         }
@@ -163,12 +180,10 @@ class OverlayWindowManager(
         params.x = targetX
         params.y = targetY
 
-        view.post {
-            if (view.isAttachedToWindow) {
-                try {
-                    windowManager.updateViewLayout(view, params)
-                } catch (_: Exception) {
-                }
+        if (view.isAttachedToWindow) {
+            try {
+                windowManager.updateViewLayout(view, params)
+            } catch (_: Exception) {
             }
         }
     }

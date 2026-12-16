@@ -30,6 +30,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Apps
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.Call
 import androidx.compose.material.icons.rounded.CheckCircle
@@ -52,10 +53,12 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -73,8 +76,11 @@ import com.aetherisland.app.domain.model.SystemEventType
 import com.aetherisland.app.domain.repository.IslandRepository
 import com.aetherisland.app.service.IslandAccessibilityService
 import com.aetherisland.app.service.IslandNotificationListener
+import com.aetherisland.app.ui.components.AetherMascot
+import com.aetherisland.app.ui.components.MascotMood
 import com.aetherisland.app.ui.screens.AppFilterScreen
 import com.aetherisland.app.ui.screens.CalibrationScreen
+import com.aetherisland.app.ui.screens.OnboardingScreen
 import com.aetherisland.app.ui.screens.PermissionsOnboardingScreen
 import com.aetherisland.app.ui.theme.AetherIslandTheme
 import kotlinx.coroutines.launch
@@ -93,14 +99,40 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             AetherIslandTheme {
-                AetherIslandMainScaffold()
+                AetherIslandAppRoot()
             }
         }
     }
 }
 
 @Composable
-private fun AetherIslandMainScaffold() {
+private fun AetherIslandAppRoot() {
+    val context = LocalContext.current
+    val dataStore = remember { SettingsDataStore(context) }
+    val scope = rememberCoroutineScope()
+    val state by IslandRepository.state.collectAsState()
+    var replayOnboarding by remember { mutableStateOf(false) }
+
+    if (!state.config.onboardingCompleted || replayOnboarding) {
+        Scaffold(containerColor = MaterialTheme.colorScheme.background) { padding ->
+            Box(modifier = Modifier.fillMaxSize().padding(padding)) {
+                OnboardingScreen(
+                    onFinish = {
+                        replayOnboarding = false
+                        scope.launch {
+                            dataStore.updateConfig { it.copy(onboardingCompleted = true) }
+                        }
+                    }
+                )
+            }
+        }
+    } else {
+        AetherIslandMainScaffold(onReplayOnboarding = { replayOnboarding = true })
+    }
+}
+
+@Composable
+private fun AetherIslandMainScaffold(onReplayOnboarding: () -> Unit) {
     var selectedTab by remember { mutableIntStateOf(0) }
 
     Scaffold(
@@ -148,7 +180,10 @@ private fun AetherIslandMainScaffold() {
                 label = "tab_transition"
             ) { tab ->
                 when (tab) {
-                    0 -> ModulesHomeScreen(onOpenSetup = { selectedTab = 1 })
+                    0 -> ModulesHomeScreen(
+                        onOpenSetup = { selectedTab = 1 },
+                        onReplayOnboarding = onReplayOnboarding
+                    )
                     1 -> PermissionsOnboardingScreen()
                     2 -> CalibrationScreen()
                     3 -> AppFilterScreen()
@@ -159,7 +194,10 @@ private fun AetherIslandMainScaffold() {
 }
 
 @Composable
-private fun ModulesHomeScreen(onOpenSetup: () -> Unit) {
+private fun ModulesHomeScreen(
+    onOpenSetup: () -> Unit,
+    onReplayOnboarding: () -> Unit
+) {
     val context = LocalContext.current
     val dataStore = remember { SettingsDataStore(context) }
     val scope = rememberCoroutineScope()
@@ -187,12 +225,21 @@ private fun ModulesHomeScreen(onOpenSetup: () -> Unit) {
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Text(
-            text = "AetherIsland",
-            style = MaterialTheme.typography.headlineLarge,
-            fontWeight = FontWeight.ExtraBold,
-            color = MaterialTheme.colorScheme.onBackground
-        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "AetherIsland",
+                style = MaterialTheme.typography.headlineLarge,
+                fontWeight = FontWeight.ExtraBold,
+                color = MaterialTheme.colorScheme.onBackground
+            )
+            TextButton(onClick = onReplayOnboarding) {
+                Text("Tour")
+            }
+        }
 
         ElevatedCard(
             colors = CardDefaults.elevatedCardColors(containerColor = heroContainerColor),
@@ -201,19 +248,26 @@ private fun ModulesHomeScreen(onOpenSetup: () -> Unit) {
         ) {
             Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        imageVector = if (allReady) Icons.Rounded.CheckCircle else Icons.Rounded.WarningAmber,
-                        contentDescription = null,
-                        tint = if (allReady) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.secondary,
-                        modifier = Modifier.size(26.dp)
+                    AetherMascot(
+                        mood = if (allReady) MascotMood.SHIELD else MascotMood.WARNING,
+                        size = 54.dp
                     )
-                    Spacer(modifier = Modifier.width(10.dp))
+                    Spacer(modifier = Modifier.width(12.dp))
                     Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = if (allReady) "Dynamic Island Active" else "Setup Required",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold
-                        )
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                imageVector = if (allReady) Icons.Rounded.CheckCircle else Icons.Rounded.WarningAmber,
+                                contentDescription = null,
+                                tint = if (allReady) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.secondary,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = if (allReady) "Dynamic Island Active" else "Setup Required",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
                         Text(
                             text = "Overlay: ${if (overlayActive) "Running" else "Off"} · Listener: ${if (listenerActive) "Connected" else "Off"}",
                             style = MaterialTheme.typography.bodySmall,
@@ -233,7 +287,7 @@ private fun ModulesHomeScreen(onOpenSetup: () -> Unit) {
                                 LiveActivity.HardwarePopup(
                                     id = "demo_test",
                                     eventType = SystemEventType.CHARGING_CONNECTED,
-                                    title = "AetherIsland Ready",
+                                    title = "AetherIsland",
                                     subtitle = "120Hz Spring Physics",
                                     batteryPercent = 100,
                                     expiresAtMs = System.currentTimeMillis() + 3500L
@@ -315,6 +369,21 @@ private fun ModulesHomeScreen(onOpenSetup: () -> Unit) {
             checked = config.enableNotifications,
             onToggle = { v -> scope.launch { dataStore.updateConfig { it.copy(enableNotifications = v) } } }
         )
+
+        ElevatedCard(
+            colors = CardDefaults.elevatedCardColors(containerColor = MaterialTheme.colorScheme.surface),
+            shape = RoundedCornerShape(22.dp)
+        ) {
+            Row(modifier = Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Rounded.AutoAwesome, null, tint = MaterialTheme.colorScheme.secondary)
+                Spacer(modifier = Modifier.width(10.dp))
+                Text(
+                    text = "Created 100% with the help of AI · Zero ads · Open Source",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
 
         Spacer(modifier = Modifier.height(8.dp))
     }

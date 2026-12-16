@@ -1,5 +1,6 @@
 package com.aetherisland.app.ui.screens
 
+import android.os.SystemClock
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -13,12 +14,14 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ElevatedCard
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -37,6 +40,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.aetherisland.app.data.datastore.SettingsDataStore
+import com.aetherisland.app.domain.model.IslandConfig
 import com.aetherisland.app.domain.model.LiveActivity
 import com.aetherisland.app.domain.model.SystemEventType
 import com.aetherisland.app.domain.repository.IslandRepository
@@ -50,6 +54,16 @@ fun CalibrationScreen() {
     val scope = rememberCoroutineScope()
     val islandState by IslandRepository.state.collectAsState()
     val config = islandState.config
+
+    fun updateLive(transform: (IslandConfig) -> IslandConfig) {
+        IslandRepository.updateConfig(transform(IslandRepository.state.value.config))
+    }
+
+    fun persist(transform: (IslandConfig) -> IslandConfig) {
+        val next = transform(IslandRepository.state.value.config)
+        IslandRepository.updateConfig(next)
+        scope.launch { dataStore.updateConfig { next } }
+    }
 
     Column(
         modifier = Modifier
@@ -69,39 +83,61 @@ fun CalibrationScreen() {
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
 
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(
                 onClick = {
                     IslandRepository.upsertActivity(
                         LiveActivity.HardwarePopup(
                             id = "calibration_preview",
                             eventType = SystemEventType.CHARGING_CONNECTED,
-                            title = "Calibration Preview",
-                            subtitle = "Adjusting 1px live",
+                            title = "Preview",
+                            subtitle = "Adjusting live",
                             batteryPercent = 92,
-                            expiresAtMs = System.currentTimeMillis() + 8000L
+                            expiresAtMs = System.currentTimeMillis() + 10_000L
                         )
                     )
                 },
                 modifier = Modifier.weight(1f)
             ) {
                 Icon(Icons.Rounded.PlayArrow, null)
-                Spacer(modifier = Modifier.width(6.dp))
-                Text("Preview Pill")
+                Spacer(modifier = Modifier.width(4.dp))
+                Text("Pill")
+            }
+            FilledTonalButton(
+                onClick = {
+                    IslandRepository.upsertActivity(
+                        LiveActivity.MediaPlayback(
+                            id = "calibration_music_preview",
+                            packageName = context.packageName,
+                            title = "Midnight City (Preview)",
+                            artist = "M83",
+                            album = "Hurry Up, We're Dreaming",
+                            isPlaying = true,
+                            positionMs = 45_000L,
+                            durationMs = 243_000L,
+                            lastPositionUpdateElapsedMs = SystemClock.elapsedRealtime()
+                        )
+                    )
+                },
+                modifier = Modifier.weight(1f)
+            ) {
+                Icon(Icons.Rounded.MusicNote, null)
+                Spacer(modifier = Modifier.width(4.dp))
+                Text("Music")
             }
             OutlinedButton(
                 onClick = { scope.launch { dataStore.resetCalibration() } },
                 modifier = Modifier.weight(1f)
             ) {
                 Icon(Icons.Rounded.RestartAlt, null)
-                Spacer(modifier = Modifier.width(6.dp))
+                Spacer(modifier = Modifier.width(4.dp))
                 Text("Reset")
             }
         }
 
-        Card(
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-            shape = RoundedCornerShape(16.dp)
+        ElevatedCard(
+            colors = CardDefaults.elevatedCardColors(containerColor = MaterialTheme.colorScheme.surface),
+            shape = RoundedCornerShape(22.dp)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth().padding(16.dp),
@@ -118,30 +154,29 @@ fun CalibrationScreen() {
                 }
                 Switch(
                     checked = config.autoCenterCutout,
-                    onCheckedChange = { checked ->
-                        scope.launch {
-                            dataStore.updateConfig { it.copy(autoCenterCutout = checked) }
-                        }
-                    }
+                    onCheckedChange = { checked -> persist { it.copy(autoCenterCutout = checked) } }
                 )
             }
         }
+
+        StepperCalibrationCard(
+            label = "Camera Cutout Gap",
+            valueText = "${config.cutoutGapDp.roundToInt()} dp",
+            value = config.cutoutGapDp,
+            range = 0f..90f,
+            onStep = { delta -> persist { it.copy(cutoutGapDp = (it.cutoutGapDp + delta).coerceIn(0f, 90f)) } },
+            onSlide = { v -> updateLive { it.copy(cutoutGapDp = v.roundToInt().toFloat()) } },
+            onSlideFinished = { persist { it } }
+        )
 
         StepperCalibrationCard(
             label = "Horizontal Offset (X)",
             valueText = "${config.offsetX} px",
             value = config.offsetX.toFloat(),
             range = -200f..200f,
-            onStep = { delta ->
-                scope.launch {
-                    dataStore.updateConfig { it.copy(offsetX = (it.offsetX + delta).coerceIn(-200, 200)) }
-                }
-            },
-            onSlide = { v ->
-                scope.launch {
-                    dataStore.updateConfig { it.copy(offsetX = v.roundToInt()) }
-                }
-            }
+            onStep = { delta -> persist { it.copy(offsetX = (it.offsetX + delta).coerceIn(-200, 200)) } },
+            onSlide = { v -> updateLive { it.copy(offsetX = v.roundToInt()) } },
+            onSlideFinished = { persist { it } }
         )
 
         StepperCalibrationCard(
@@ -149,33 +184,19 @@ fun CalibrationScreen() {
             valueText = "${config.offsetY} px",
             value = config.offsetY.toFloat(),
             range = -60f..140f,
-            onStep = { delta ->
-                scope.launch {
-                    dataStore.updateConfig { it.copy(offsetY = (it.offsetY + delta).coerceIn(-60, 140)) }
-                }
-            },
-            onSlide = { v ->
-                scope.launch {
-                    dataStore.updateConfig { it.copy(offsetY = v.roundToInt()) }
-                }
-            }
+            onStep = { delta -> persist { it.copy(offsetY = (it.offsetY + delta).coerceIn(-60, 140)) } },
+            onSlide = { v -> updateLive { it.copy(offsetY = v.roundToInt()) } },
+            onSlideFinished = { persist { it } }
         )
 
         StepperCalibrationCard(
-            label = "Compact Pill Width",
+            label = "Compact Wing Width",
             valueText = "${config.compactWidthDp.roundToInt()} dp",
             value = config.compactWidthDp,
-            range = 80f..240f,
-            onStep = { delta ->
-                scope.launch {
-                    dataStore.updateConfig { it.copy(compactWidthDp = (it.compactWidthDp + delta).coerceIn(80f, 240f)) }
-                }
-            },
-            onSlide = { v ->
-                scope.launch {
-                    dataStore.updateConfig { it.copy(compactWidthDp = v.roundToInt().toFloat()) }
-                }
-            }
+            range = 80f..260f,
+            onStep = { delta -> persist { it.copy(compactWidthDp = (it.compactWidthDp + delta).coerceIn(80f, 260f)) } },
+            onSlide = { v -> updateLive { it.copy(compactWidthDp = v.roundToInt().toFloat()) } },
+            onSlideFinished = { persist { it } }
         )
 
         StepperCalibrationCard(
@@ -183,16 +204,9 @@ fun CalibrationScreen() {
             valueText = "${config.compactHeightDp.roundToInt()} dp",
             value = config.compactHeightDp,
             range = 24f..54f,
-            onStep = { delta ->
-                scope.launch {
-                    dataStore.updateConfig { it.copy(compactHeightDp = (it.compactHeightDp + delta).coerceIn(24f, 54f)) }
-                }
-            },
-            onSlide = { v ->
-                scope.launch {
-                    dataStore.updateConfig { it.copy(compactHeightDp = v.roundToInt().toFloat()) }
-                }
-            }
+            onStep = { delta -> persist { it.copy(compactHeightDp = (it.compactHeightDp + delta).coerceIn(24f, 54f)) } },
+            onSlide = { v -> updateLive { it.copy(compactHeightDp = v.roundToInt().toFloat()) } },
+            onSlideFinished = { persist { it } }
         )
 
         StepperCalibrationCard(
@@ -200,16 +214,9 @@ fun CalibrationScreen() {
             valueText = "${config.cornerRadiusDp.roundToInt()} dp",
             value = config.cornerRadiusDp,
             range = 8f..36f,
-            onStep = { delta ->
-                scope.launch {
-                    dataStore.updateConfig { it.copy(cornerRadiusDp = (it.cornerRadiusDp + delta).coerceIn(8f, 36f)) }
-                }
-            },
-            onSlide = { v ->
-                scope.launch {
-                    dataStore.updateConfig { it.copy(cornerRadiusDp = v.roundToInt().toFloat()) }
-                }
-            }
+            onStep = { delta -> persist { it.copy(cornerRadiusDp = (it.cornerRadiusDp + delta).coerceIn(8f, 36f)) } },
+            onSlide = { v -> updateLive { it.copy(cornerRadiusDp = v.roundToInt().toFloat()) } },
+            onSlideFinished = { persist { it } }
         )
     }
 }
@@ -221,11 +228,12 @@ private fun StepperCalibrationCard(
     value: Float,
     range: ClosedFloatingPointRange<Float>,
     onStep: (Int) -> Unit,
-    onSlide: (Float) -> Unit
+    onSlide: (Float) -> Unit,
+    onSlideFinished: () -> Unit
 ) {
-    Card(
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        shape = RoundedCornerShape(16.dp)
+    ElevatedCard(
+        colors = CardDefaults.elevatedCardColors(containerColor = MaterialTheme.colorScheme.surface),
+        shape = RoundedCornerShape(22.dp)
     ) {
         Column(modifier = Modifier.padding(14.dp)) {
             Row(
@@ -247,6 +255,7 @@ private fun StepperCalibrationCard(
             Slider(
                 value = value.coerceIn(range.start, range.endInclusive),
                 onValueChange = onSlide,
+                onValueChangeFinished = onSlideFinished,
                 valueRange = range
             )
         }

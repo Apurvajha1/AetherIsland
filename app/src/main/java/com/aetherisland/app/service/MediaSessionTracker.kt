@@ -22,7 +22,7 @@ class MediaSessionTracker(
     private val context: Context,
     private val notificationListenerComponent: ComponentName
 ) {
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private var scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val mainHandler = Handler(Looper.getMainLooper())
     private val sessionManager =
         context.getSystemService(Context.MEDIA_SESSION_SERVICE) as? MediaSessionManager
@@ -96,8 +96,12 @@ class MediaSessionTracker(
 
         val candidate = controllers.firstOrNull { controller ->
             controller.packageName !in config.blockedPackages &&
-                controller.playbackState?.state != PlaybackState.STATE_NONE
-        } ?: controllers.firstOrNull { it.packageName !in config.blockedPackages }
+                controller.playbackState?.state != PlaybackState.STATE_NONE &&
+                controller.playbackState?.state != PlaybackState.STATE_STOPPED
+        } ?: controllers.firstOrNull {
+            it.packageName !in config.blockedPackages &&
+                it.playbackState?.state != PlaybackState.STATE_NONE
+        }
 
         if (candidate?.sessionToken != activeController?.sessionToken) {
             activeController?.unregisterCallback(controllerCallback)
@@ -139,7 +143,7 @@ class MediaSessionTracker(
             ?: "Playing Media"
         val artist = metadata?.getString(MediaMetadata.METADATA_KEY_ARTIST)
             ?: metadata?.getString(MediaMetadata.METADATA_KEY_ALBUM_ARTIST)
-            ?: controller.packageName
+            ?: controller.packageName.substringAfterLast('.')
         val album = metadata?.getString(MediaMetadata.METADATA_KEY_ALBUM) ?: ""
         val durationMs = metadata?.getLong(MediaMetadata.METADATA_KEY_DURATION)?.coerceAtLeast(0L) ?: 0L
         val positionMs = playbackState?.position?.coerceAtLeast(0L) ?: 0L
@@ -149,10 +153,10 @@ class MediaSessionTracker(
 
         val rawBitmap = metadata?.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART)
             ?: metadata?.getBitmap(MediaMetadata.METADATA_KEY_ART)
-        val scaledArt = rawBitmap?.let { scaleBitmap(it, 224) }
+        val scaledArt = rawBitmap?.let { scaleBitmap(it, 240) }
 
         if (scaledArt != null) {
-            val artHash = scaledArt.width * 31 + scaledArt.height + title.hashCode() + artist.hashCode()
+            val artHash = System.identityHashCode(rawBitmap) + title.hashCode()
             if (artHash != lastArtHash) {
                 lastArtHash = artHash
                 extractPaletteColorsAsync(
@@ -276,7 +280,33 @@ class MediaSessionTracker(
         }
 
         fun seekTo(positionMs: Long) {
-            IslandNotificationListener.mediaTracker?.activeController?.transportControls?.seekTo(positionMs)
+            val controller = IslandNotificationListener.mediaTracker?.activeController ?: return
+            controller.transportControls.seekTo(positionMs)
+            val current = IslandRepository.state.value.allActivities
+                .filterIsInstance<LiveActivity.MediaPlayback>()
+                .firstOrNull()
+            if (current != null) {
+                IslandRepository.upsertActivity(
+                    current.copy(
+                        positionMs = positionMs,
+                        lastPositionUpdateElapsedMs = SystemClock.elapsedRealtime()
+                    )
+                )
+            }
+        }
+
+        fun seekBy(deltaMs: Long) {
+            val current = IslandRepository.state.value.allActivities
+                .filterIsInstance<LiveActivity.MediaPlayback>()
+                .firstOrNull() ?: return
+            val elapsed = if (current.isPlaying) {
+                ((SystemClock.elapsedRealtime() - current.lastPositionUpdateElapsedMs) * current.playbackSpeed).toLong()
+            } else {
+                0L
+            }
+            val nowPos = (current.positionMs + elapsed).coerceAtLeast(0L)
+            val target = (nowPos + deltaMs).coerceIn(0L, current.durationMs.coerceAtLeast(1L))
+            seekTo(target)
         }
     }
 }

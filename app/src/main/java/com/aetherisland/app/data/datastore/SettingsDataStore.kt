@@ -19,10 +19,12 @@ class SettingsDataStore(private val context: Context) {
 
     private object Keys {
         val ENABLED = booleanPreferencesKey("island_enabled")
+        val ONBOARDING_COMPLETED = booleanPreferencesKey("onboarding_completed")
         val OFFSET_X = intPreferencesKey("offset_x")
         val OFFSET_Y = intPreferencesKey("offset_y")
         val COMPACT_WIDTH_DP = floatPreferencesKey("compact_width_dp")
         val COMPACT_HEIGHT_DP = floatPreferencesKey("compact_height_dp")
+        val CUTOUT_GAP_DP = floatPreferencesKey("cutout_gap_dp")
         val CORNER_RADIUS_DP = floatPreferencesKey("corner_radius_dp")
         val AUTO_CENTER_CUTOUT = booleanPreferencesKey("auto_center_cutout")
         val ENABLE_MEDIA = booleanPreferencesKey("enable_media")
@@ -40,10 +42,12 @@ class SettingsDataStore(private val context: Context) {
     val configFlow: Flow<IslandConfig> = context.aetherDataStore.data.map { prefs ->
         IslandConfig(
             enabled = prefs[Keys.ENABLED] ?: true,
+            onboardingCompleted = prefs[Keys.ONBOARDING_COMPLETED] ?: false,
             offsetX = prefs[Keys.OFFSET_X] ?: 0,
-            offsetY = prefs[Keys.OFFSET_Y] ?: 12,
-            compactWidthDp = prefs[Keys.COMPACT_WIDTH_DP] ?: 126f,
-            compactHeightDp = prefs[Keys.COMPACT_HEIGHT_DP] ?: 34f,
+            offsetY = prefs[Keys.OFFSET_Y] ?: 8,
+            compactWidthDp = prefs[Keys.COMPACT_WIDTH_DP] ?: 148f,
+            compactHeightDp = prefs[Keys.COMPACT_HEIGHT_DP] ?: 36f,
+            cutoutGapDp = prefs[Keys.CUTOUT_GAP_DP] ?: 36f,
             cornerRadiusDp = prefs[Keys.CORNER_RADIUS_DP] ?: 24f,
             autoCenterCutout = prefs[Keys.AUTO_CENTER_CUTOUT] ?: true,
             enableMedia = prefs[Keys.ENABLE_MEDIA] ?: true,
@@ -63,10 +67,12 @@ class SettingsDataStore(private val context: Context) {
         context.aetherDataStore.edit { prefs ->
             val current = IslandConfig(
                 enabled = prefs[Keys.ENABLED] ?: true,
+                onboardingCompleted = prefs[Keys.ONBOARDING_COMPLETED] ?: false,
                 offsetX = prefs[Keys.OFFSET_X] ?: 0,
-                offsetY = prefs[Keys.OFFSET_Y] ?: 12,
-                compactWidthDp = prefs[Keys.COMPACT_WIDTH_DP] ?: 126f,
-                compactHeightDp = prefs[Keys.COMPACT_HEIGHT_DP] ?: 34f,
+                offsetY = prefs[Keys.OFFSET_Y] ?: 8,
+                compactWidthDp = prefs[Keys.COMPACT_WIDTH_DP] ?: 148f,
+                compactHeightDp = prefs[Keys.COMPACT_HEIGHT_DP] ?: 36f,
+                cutoutGapDp = prefs[Keys.CUTOUT_GAP_DP] ?: 36f,
                 cornerRadiusDp = prefs[Keys.CORNER_RADIUS_DP] ?: 24f,
                 autoCenterCutout = prefs[Keys.AUTO_CENTER_CUTOUT] ?: true,
                 enableMedia = prefs[Keys.ENABLE_MEDIA] ?: true,
@@ -82,10 +88,12 @@ class SettingsDataStore(private val context: Context) {
             )
             val next = transform(current)
             prefs[Keys.ENABLED] = next.enabled
+            prefs[Keys.ONBOARDING_COMPLETED] = next.onboardingCompleted
             prefs[Keys.OFFSET_X] = next.offsetX
             prefs[Keys.OFFSET_Y] = next.offsetY
             prefs[Keys.COMPACT_WIDTH_DP] = next.compactWidthDp
             prefs[Keys.COMPACT_HEIGHT_DP] = next.compactHeightDp
+            prefs[Keys.CUTOUT_GAP_DP] = next.cutoutGapDp
             prefs[Keys.CORNER_RADIUS_DP] = next.cornerRadiusDp
             prefs[Keys.AUTO_CENTER_CUTOUT] = next.autoCenterCutout
             prefs[Keys.ENABLE_MEDIA] = next.enableMedia
@@ -116,9 +124,10 @@ class SettingsDataStore(private val context: Context) {
         updateConfig { current ->
             current.copy(
                 offsetX = 0,
-                offsetY = 12,
-                compactWidthDp = 126f,
-                compactHeightDp = 34f,
+                offsetY = 8,
+                compactWidthDp = 148f,
+                compactHeightDp = 36f,
+                cutoutGapDp = 36f,
                 cornerRadiusDp = 24f,
                 autoCenterCutout = true
             )

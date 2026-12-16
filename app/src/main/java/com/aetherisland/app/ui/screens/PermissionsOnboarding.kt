@@ -25,16 +25,18 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AccessibilityNew
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.BatteryChargingFull
 import androidx.compose.material.icons.rounded.Bluetooth
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.NotificationsActive
+import androidx.compose.material.icons.rounded.PrivacyTip
 import androidx.compose.material.icons.rounded.Security
 import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -100,7 +102,7 @@ fun PermissionsOnboardingScreen() {
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Text(
-            text = "Permissions & System Setup",
+            text = "Permissions & Warnings",
             style = MaterialTheme.typography.headlineSmall,
             fontWeight = FontWeight.Bold
         )
@@ -113,23 +115,23 @@ fun PermissionsOnboardingScreen() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             (!accessibilityGranted || !notificationListenerGranted)
         ) {
-            Card(
-                colors = CardDefaults.cardColors(containerColor = Color(0xFF271C0B)),
-                shape = RoundedCornerShape(16.dp)
+            ElevatedCard(
+                colors = CardDefaults.elevatedCardColors(containerColor = Color(0xFF2B1C08)),
+                shape = RoundedCornerShape(22.dp)
             ) {
-                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Rounded.WarningAmber, null, tint = Color(0xFFF59E0B))
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            text = "Android 14–16 Sideloaded APK Notice",
+                            text = "WARNING: Android 14–16 Restricted Settings",
                             fontWeight = FontWeight.Bold,
                             color = Color(0xFFFCD34D),
                             fontSize = 14.sp
                         )
                     }
                     Text(
-                        text = "If Accessibility or Notification Access is greyed out as a 'Restricted setting', open App Info below, tap the top-right 3-dot menu, and select 'Allow restricted settings'.",
+                        text = "Android blocks Accessibility & Notification Access for sideloaded APKs by default. If toggles are greyed out, tap below -> tap the top-right 3-dot menu -> select 'Allow restricted settings'.",
                         fontSize = 12.sp,
                         color = Color(0xFFFDE68A)
                     )
@@ -146,6 +148,24 @@ fun PermissionsOnboardingScreen() {
                         Spacer(modifier = Modifier.width(6.dp))
                         Text("Open App Info (Restricted Settings)")
                     }
+                }
+            }
+        }
+
+        ElevatedCard(
+            colors = CardDefaults.elevatedCardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+            shape = RoundedCornerShape(22.dp)
+        ) {
+            Row(modifier = Modifier.padding(14.dp), verticalAlignment = Alignment.Top) {
+                Icon(Icons.Rounded.PrivacyTip, null, tint = MaterialTheme.colorScheme.primary)
+                Spacer(modifier = Modifier.width(10.dp))
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("Accessibility & Privacy Notice", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    Text(
+                        "AetherIsland uses AccessibilityService solely to render the Dynamic Island overlay above the status bar. It has zero internet permission, zero ads, and never reads or collects screen text.",
+                        fontSize = 12.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
             }
         }
@@ -175,7 +195,7 @@ fun PermissionsOnboardingScreen() {
         PermissionCard(
             icon = Icons.Rounded.BatteryChargingFull,
             title = "Unrestricted Battery Usage",
-            description = "Prevents OEM task killers (MIUI, OneUI, ColorOS) from stopping background sync.",
+            description = "Required on MIUI/HyperOS, OneUI, ColorOS, and FuntouchOS so the system doesn't kill the island.",
             isGranted = batteryIgnored,
             actionLabel = if (batteryIgnored) "Unrestricted" else "Bypass Optimization",
             onAction = {
@@ -202,6 +222,21 @@ fun PermissionsOnboardingScreen() {
                 }
             )
         }
+
+        ElevatedCard(
+            colors = CardDefaults.elevatedCardColors(containerColor = MaterialTheme.colorScheme.surface),
+            shape = RoundedCornerShape(22.dp)
+        ) {
+            Row(modifier = Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Rounded.AutoAwesome, null, tint = MaterialTheme.colorScheme.secondary)
+                Spacer(modifier = Modifier.width(10.dp))
+                Text(
+                    "Open-source & experimental. This project was created 100% with the help of AI.",
+                    fontSize = 12.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
     }
 }
 
@@ -214,9 +249,9 @@ private fun PermissionCard(
     actionLabel: String,
     onAction: () -> Unit
 ) {
-    Card(
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        shape = RoundedCornerShape(16.dp),
+    ElevatedCard(
+        colors = CardDefaults.elevatedCardColors(containerColor = MaterialTheme.colorScheme.surface),
+        shape = RoundedCornerShape(22.dp),
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {

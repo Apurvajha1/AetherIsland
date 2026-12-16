@@ -2,17 +2,20 @@ package com.aetherisland.app.ui.overlay
 
 import android.os.SystemClock
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
@@ -36,13 +39,16 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.automirrored.rounded.Send
 import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.BatteryChargingFull
 import androidx.compose.material.icons.rounded.Call
 import androidx.compose.material.icons.rounded.CallEnd
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.FiberManualRecord
+import androidx.compose.material.icons.rounded.Forward10
 import androidx.compose.material.icons.rounded.Headphones
 import androidx.compose.material.icons.rounded.MicOff
 import androidx.compose.material.icons.rounded.Notifications
@@ -51,6 +57,7 @@ import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.Place
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Replay10
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.material.icons.rounded.Timer
@@ -78,20 +85,26 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -107,6 +120,8 @@ import kotlinx.coroutines.delay
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
+private val TabularStyle = TextStyle(fontFeatureSettings = "tnum")
+
 @Composable
 fun DynamicIslandRoot(state: IslandState) {
     if (state.mode == IslandMode.HIDDEN || state.primaryActivity == null) {
@@ -116,54 +131,73 @@ fun DynamicIslandRoot(state: IslandState) {
     val config = state.config
     val isExpanded = state.mode == IslandMode.EXPANDED_CARD
     val isSplit = state.mode == IslandMode.SPLIT_DUAL_PILL && state.secondaryActivity != null
+    val primary = state.primaryActivity
 
     val targetWidth = when (state.mode) {
-        IslandMode.EXPANDED_CARD -> 360.dp
-        IslandMode.SPLIT_DUAL_PILL -> (config.compactWidthDp + 48f).dp
-        IslandMode.COMPACT_PILL -> (config.compactWidthDp + 60f).dp
+        IslandMode.EXPANDED_CARD -> 364.dp
+        IslandMode.SPLIT_DUAL_PILL -> (config.compactWidthDp + config.cutoutGapDp).dp
+        IslandMode.COMPACT_PILL -> (config.compactWidthDp + config.cutoutGapDp + 16f).dp
         IslandMode.HIDDEN -> 0.dp
     }
     val targetHeight = when (state.mode) {
-        IslandMode.EXPANDED_CARD -> when (state.primaryActivity) {
-            is LiveActivity.MediaPlayback -> 182.dp
-            is LiveActivity.NotificationAlert -> if (state.primaryActivity.directReply != null) 168.dp else 132.dp
-            else -> 132.dp
+        IslandMode.EXPANDED_CARD -> when (primary) {
+            is LiveActivity.MediaPlayback -> 204.dp
+            is LiveActivity.NotificationAlert -> if (primary.directReply != null) 176.dp else 140.dp
+            else -> 140.dp
         }
         else -> config.compactHeightDp.dp
     }
-    val targetRadius = if (isExpanded) 32.dp else config.cornerRadiusDp.dp
+    val targetRadius = if (isExpanded) 34.dp else config.cornerRadiusDp.dp
 
     val animWidth by animateDpAsState(targetValue = targetWidth, animationSpec = SpringPhysics.PillSizeSpec, label = "w")
     val animHeight by animateDpAsState(targetValue = targetHeight, animationSpec = SpringPhysics.PillSizeSpec, label = "h")
     val animRadius by animateDpAsState(targetValue = targetRadius, animationSpec = SpringPhysics.PillSizeSpec, label = "r")
 
+    var isPressed by remember { mutableStateOf(false) }
+    val pressScale by animateFloatAsState(
+        targetValue = if (isPressed) 0.965f else 1.0f,
+        animationSpec = SpringPhysics.PillFloatSpec,
+        label = "press"
+    )
+
     var dragOffsetX by remember { mutableFloatStateOf(0f) }
     var dragOffsetY by remember { mutableFloatStateOf(0f) }
     val smoothDragX by animateFloatAsState(targetValue = dragOffsetX, animationSpec = SpringPhysics.PillFloatSpec, label = "dx")
     val smoothDragY by animateFloatAsState(targetValue = dragOffsetY, animationSpec = SpringPhysics.PillFloatSpec, label = "dy")
+    val swipeAlpha = (1f - (abs(smoothDragX) / 170f)).coerceIn(0.35f, 1f)
 
-    val primary = state.primaryActivity
-    val targetBorderColor = when (primary) {
-        is LiveActivity.MediaPlayback -> Color(primary.dominantColor).copy(alpha = 0.50f)
-        is LiveActivity.HardwarePopup -> Color(primary.accentColor).copy(alpha = 0.55f)
-        is LiveActivity.ActiveCall -> Color(0xFF22C55E).copy(alpha = 0.55f)
-        else -> Color.White.copy(alpha = 0.14f)
+    val targetBorderTop = when (primary) {
+        is LiveActivity.MediaPlayback -> Color(primary.dominantColor).copy(alpha = if (isExpanded) 0.70f else 0.45f)
+        is LiveActivity.HardwarePopup -> Color(primary.accentColor).copy(alpha = 0.65f)
+        is LiveActivity.ActiveCall -> Color(0xFF22C55E).copy(alpha = 0.65f)
+        else -> Color.White.copy(alpha = 0.20f)
     }
-    val animBorderColor by animateColorAsState(targetValue = targetBorderColor, animationSpec = SpringPhysics.ColorSpec, label = "border")
+    val animBorderTop by animateColorAsState(targetValue = targetBorderTop, animationSpec = SpringPhysics.ColorSpec, label = "borderTop")
 
     val targetSurfaceTint = when {
-        isExpanded && primary is LiveActivity.MediaPlayback -> Color(primary.surfaceTintColor).copy(alpha = 0.45f)
-        else -> Color(0xFF050507)
+        isExpanded && primary is LiveActivity.MediaPlayback -> Color(primary.surfaceTintColor).copy(alpha = 0.58f)
+        else -> Color(0xFF000000)
     }
     val animSurfaceTint by animateColorAsState(targetValue = targetSurfaceTint, animationSpec = SpringPhysics.ColorSpec, label = "tint")
 
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = Modifier
-            .padding(horizontal = 8.dp)
+            .padding(horizontal = 14.dp, vertical = 2.dp)
             .offset { IntOffset(smoothDragX.roundToInt(), smoothDragY.roundToInt()) }
+            .graphicsLayer {
+                compositingStrategy = CompositingStrategy.Offscreen
+                scaleX = pressScale
+                scaleY = pressScale
+                alpha = swipeAlpha
+            }
             .pointerInput(state.mode, primary.id) {
                 detectTapGestures(
+                    onPress = {
+                        isPressed = true
+                        tryAwaitRelease()
+                        isPressed = false
+                    },
                     onTap = {
                         if (!isExpanded) {
                             IslandRepository.setExpanded(true)
@@ -178,14 +212,14 @@ fun DynamicIslandRoot(state: IslandState) {
                 detectDragGestures(
                     onDragEnd = {
                         when {
-                            abs(dragOffsetX) > 90f -> {
+                            abs(dragOffsetX) > 85f -> {
                                 IslandNotificationListener.dismissNotification(primary.id)
                                 IslandRepository.dismissPrimary()
                             }
-                            dragOffsetY > 45f && !isExpanded -> {
+                            dragOffsetY > 40f && !isExpanded -> {
                                 IslandRepository.setExpanded(true)
                             }
-                            dragOffsetY < -45f && isExpanded -> {
+                            dragOffsetY < -40f && isExpanded -> {
                                 IslandRepository.setExpanded(false)
                             }
                         }
@@ -215,26 +249,34 @@ fun DynamicIslandRoot(state: IslandState) {
                     .clip(RoundedCornerShape(animRadius))
                     .background(
                         Brush.verticalGradient(
-                            colors = listOf(Color(0xFF050507), animSurfaceTint)
+                            colors = listOf(Color(0xFF000000), animSurfaceTint)
                         )
                     )
-                    .border(1.dp, animBorderColor, RoundedCornerShape(animRadius))
-                    .padding(horizontal = if (isExpanded) 16.dp else 12.dp, vertical = if (isExpanded) 14.dp else 4.dp),
+                    .border(
+                        width = 1.dp,
+                        brush = Brush.verticalGradient(
+                            colors = listOf(animBorderTop, Color.White.copy(alpha = 0.06f))
+                        ),
+                        shape = RoundedCornerShape(animRadius)
+                    )
+                    .padding(horizontal = if (isExpanded) 18.dp else 10.dp, vertical = if (isExpanded) 14.dp else 4.dp),
                 contentAlignment = Alignment.Center
             ) {
                 AnimatedContent(
-                    targetState = Pair(isExpanded, primary),
+                    targetState = Pair(isExpanded, primary.id),
                     transitionSpec = {
-                        (fadeIn() + scaleIn(initialScale = 0.94f)) togetherWith
-                            (fadeOut() + scaleOut(targetScale = 0.94f)) using
-                            SizeTransform(clip = false)
+                        fadeIn(tween(150, delayMillis = 40)) togetherWith fadeOut(tween(90))
                     },
                     label = "island_content"
-                ) { (expanded, activity) ->
+                ) { (expanded, _) ->
                     if (expanded) {
-                        ExpandedActivityView(activity = activity, animationsFrozen = state.animationsFrozen)
+                        ExpandedActivityView(activity = primary, animationsFrozen = state.animationsFrozen)
                     } else {
-                        CompactActivityView(activity = activity, animationsFrozen = state.animationsFrozen)
+                        CompactWingedActivityView(
+                            activity = primary,
+                            cutoutGapDp = config.cutoutGapDp.dp,
+                            animationsFrozen = state.animationsFrozen
+                        )
                     }
                 }
             }
@@ -266,16 +308,250 @@ fun DynamicIslandRoot(state: IslandState) {
 }
 
 @Composable
+private fun CompactWingedActivityView(
+    activity: LiveActivity,
+    cutoutGapDp: Dp,
+    animationsFrozen: Boolean
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(
+            modifier = Modifier.weight(1f),
+            contentAlignment = Alignment.CenterStart
+        ) {
+            when (activity) {
+                is LiveActivity.MediaPlayback -> {
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                        if (activity.albumArt != null) {
+                            Image(
+                                bitmap = activity.albumArt.asImageBitmap(),
+                                contentDescription = null,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.size(22.dp).clip(RoundedCornerShape(6.dp))
+                            )
+                        } else {
+                            Icon(Icons.Rounded.PlayArrow, null, tint = Color(activity.dominantColor), modifier = Modifier.size(18.dp))
+                        }
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = activity.title,
+                            color = Color.White,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Medium,
+                            maxLines = 1,
+                            modifier = Modifier.weight(1f).basicMarquee()
+                        )
+                    }
+                }
+                is LiveActivity.ActiveCall -> {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        PulsingDot(color = Color(0xFF22C55E), frozen = animationsFrozen)
+                        Spacer(modifier = Modifier.width(5.dp))
+                        Text(
+                            text = activity.callerName,
+                            color = Color.White,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+                is LiveActivity.Navigation -> {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(navigationIcon(activity.direction), null, tint = Color(0xFF38BDF8), modifier = Modifier.size(17.dp))
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text(
+                            text = activity.distanceText,
+                            color = Color.White,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1
+                        )
+                    }
+                }
+                is LiveActivity.TimerChronometer -> {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Rounded.Timer, null, tint = Color(0xFFF59E0B), modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text(
+                            text = activity.title,
+                            color = Color.White,
+                            fontSize = 11.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+                is LiveActivity.ProgressTask -> {
+                    Text(
+                        text = activity.title,
+                        color = Color.White,
+                        fontSize = 11.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                is LiveActivity.HardwarePopup -> {
+                    var shakeTarget by remember(activity.id) { mutableFloatStateOf(0f) }
+                    LaunchedEffect(activity.id, activity.eventType) {
+                        if (activity.eventType == SystemEventType.RINGER_SILENT ||
+                            activity.eventType == SystemEventType.RINGER_VIBRATE
+                        ) {
+                            shakeTarget = 5f
+                            delay(65L)
+                            shakeTarget = -5f
+                            delay(65L)
+                            shakeTarget = 3f
+                            delay(65L)
+                            shakeTarget = 0f
+                        }
+                    }
+                    val shakeOffset by animateFloatAsState(
+                        targetValue = shakeTarget,
+                        animationSpec = SpringPhysics.RingerShakeSpec,
+                        label = "shake"
+                    )
+                    Icon(
+                        imageVector = hardwareIcon(activity.eventType),
+                        contentDescription = null,
+                        tint = Color(activity.accentColor),
+                        modifier = Modifier.size(17.dp).offset { IntOffset(shakeOffset.roundToInt(), 0) }
+                    )
+                }
+                is LiveActivity.NotificationAlert -> {
+                    if (activity.appIcon != null) {
+                        Image(
+                            bitmap = activity.appIcon.asImageBitmap(),
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp).clip(CircleShape)
+                        )
+                    } else {
+                        Icon(Icons.Rounded.Notifications, null, tint = Color(activity.accentColor), modifier = Modifier.size(16.dp))
+                    }
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.width(cutoutGapDp))
+
+        Box(
+            modifier = Modifier.weight(1f),
+            contentAlignment = Alignment.CenterEnd
+        ) {
+            when (activity) {
+                is LiveActivity.MediaPlayback -> {
+                    WaveformVisualizer(
+                        isPlaying = activity.isPlaying,
+                        animationsFrozen = animationsFrozen,
+                        tintColor = Color(activity.dominantColor),
+                        accentColor = Color(activity.accentColor),
+                        width = 24.dp,
+                        height = 16.dp
+                    )
+                }
+                is LiveActivity.ActiveCall -> {
+                    if (activity.startTimeElapsedMs != null) {
+                        LiveChronometerText(
+                            baseElapsedMs = activity.startTimeElapsedMs,
+                            isCountDown = false,
+                            isPaused = false,
+                            color = Color(0xFF22C55E)
+                        )
+                    } else {
+                        Icon(Icons.Rounded.Call, null, tint = Color(0xFF22C55E), modifier = Modifier.size(15.dp))
+                    }
+                }
+                is LiveActivity.Navigation -> {
+                    Text(
+                        text = activity.etaText.ifEmpty { activity.appName },
+                        color = Color(0xFF38BDF8),
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1
+                    )
+                }
+                is LiveActivity.TimerChronometer -> {
+                    LiveChronometerText(
+                        baseElapsedMs = activity.baseElapsedRealtimeMs,
+                        isCountDown = activity.isCountDown,
+                        isPaused = activity.isPaused,
+                        color = Color(0xFFF59E0B)
+                    )
+                }
+                is LiveActivity.ProgressTask -> {
+                    if (activity.isIndeterminate) {
+                        CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp, color = Color(0xFF38BDF8))
+                    } else {
+                        val frac = (activity.progress.toFloat() / activity.maxProgress.coerceAtLeast(1)).coerceIn(0f, 1f)
+                        CircularProgressIndicator(progress = { frac }, modifier = Modifier.size(16.dp), strokeWidth = 2.dp, color = Color(0xFF38BDF8))
+                    }
+                }
+                is LiveActivity.HardwarePopup -> {
+                    val rightLabel = activity.batteryPercent?.let { "$it%" } ?: activity.title
+                    Text(
+                        text = rightLabel,
+                        color = Color(activity.accentColor),
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        style = TabularStyle,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        textAlign = TextAlign.End
+                    )
+                }
+                is LiveActivity.NotificationAlert -> {
+                    Text(
+                        text = activity.title,
+                        color = Color.White,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Medium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        textAlign = TextAlign.End
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PulsingDot(color: Color, frozen: Boolean) {
+    val alpha = if (frozen) {
+        1f
+    } else {
+        val transition = rememberInfiniteTransition(label = "pulse")
+        val anim by transition.animateFloat(
+            initialValue = 0.35f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(tween(750), RepeatMode.Reverse),
+            label = "dot_alpha"
+        )
+        anim
+    }
+    Box(
+        modifier = Modifier
+            .size(8.dp)
+            .alpha(alpha)
+            .clip(CircleShape)
+            .background(color)
+    )
+}
+
+@Composable
 private fun SecondaryBubble(
     activity: LiveActivity,
-    sizeDp: androidx.compose.ui.unit.Dp,
+    sizeDp: Dp,
     onClick: () -> Unit
 ) {
     Box(
         modifier = Modifier
             .size(sizeDp)
             .clip(CircleShape)
-            .background(Color(0xFF050507))
+            .background(Color(0xFF000000))
             .border(1.dp, Color.White.copy(alpha = 0.16f), CircleShape)
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center
@@ -319,186 +595,9 @@ private fun SecondaryBubble(
 }
 
 @Composable
-private fun CompactActivityView(activity: LiveActivity, animationsFrozen: Boolean) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween
-    ) {
-        when (activity) {
-            is LiveActivity.MediaPlayback -> {
-                if (activity.albumArt != null) {
-                    Image(
-                        bitmap = activity.albumArt.asImageBitmap(),
-                        contentDescription = null,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.size(22.dp).clip(RoundedCornerShape(6.dp))
-                    )
-                } else {
-                    Icon(Icons.Rounded.PlayArrow, null, tint = Color(activity.dominantColor), modifier = Modifier.size(18.dp))
-                }
-                Spacer(modifier = Modifier.width(8.dp))
-                Text(
-                    text = activity.title,
-                    color = Color.White,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Medium,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f)
-                )
-                Spacer(modifier = Modifier.width(8.dp))
-                WaveformVisualizer(
-                    isPlaying = activity.isPlaying,
-                    animationsFrozen = animationsFrozen,
-                    tintColor = Color(activity.dominantColor),
-                    accentColor = Color(activity.accentColor)
-                )
-            }
-
-            is LiveActivity.ActiveCall -> {
-                Icon(Icons.Rounded.Call, null, tint = Color(0xFF22C55E), modifier = Modifier.size(16.dp))
-                Spacer(modifier = Modifier.width(6.dp))
-                Text(
-                    text = activity.callerName,
-                    color = Color.White,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f)
-                )
-                if (activity.startTimeElapsedMs != null) {
-                    LiveChronometerText(
-                        baseElapsedMs = activity.startTimeElapsedMs,
-                        isCountDown = false,
-                        isPaused = false,
-                        color = Color(0xFF22C55E)
-                    )
-                }
-            }
-
-            is LiveActivity.Navigation -> {
-                Icon(navigationIcon(activity.direction), null, tint = Color(0xFF38BDF8), modifier = Modifier.size(18.dp))
-                Spacer(modifier = Modifier.width(6.dp))
-                Text(
-                    text = activity.distanceText,
-                    color = Color.White,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f)
-                )
-                if (activity.etaText.isNotEmpty()) {
-                    Text(activity.etaText, color = Color(0xFF38BDF8), fontSize = 11.sp, fontWeight = FontWeight.Medium)
-                }
-            }
-
-            is LiveActivity.TimerChronometer -> {
-                Icon(Icons.Rounded.Timer, null, tint = Color(0xFFF59E0B), modifier = Modifier.size(16.dp))
-                Spacer(modifier = Modifier.width(6.dp))
-                Text(
-                    text = activity.title,
-                    color = Color.White,
-                    fontSize = 11.sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f)
-                )
-                LiveChronometerText(
-                    baseElapsedMs = activity.baseElapsedRealtimeMs,
-                    isCountDown = activity.isCountDown,
-                    isPaused = activity.isPaused,
-                    color = Color(0xFFF59E0B)
-                )
-            }
-
-            is LiveActivity.ProgressTask -> {
-                Text(
-                    text = activity.title,
-                    color = Color.White,
-                    fontSize = 12.sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f)
-                )
-                Spacer(modifier = Modifier.width(8.dp))
-                if (activity.isIndeterminate) {
-                    CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp, color = Color(0xFF38BDF8))
-                } else {
-                    val frac = (activity.progress.toFloat() / activity.maxProgress.coerceAtLeast(1)).coerceIn(0f, 1f)
-                    CircularProgressIndicator(progress = { frac }, modifier = Modifier.size(16.dp), strokeWidth = 2.dp, color = Color(0xFF38BDF8))
-                }
-            }
-
-            is LiveActivity.HardwarePopup -> {
-                var shakeTarget by remember(activity.id) { mutableFloatStateOf(0f) }
-                LaunchedEffect(activity.id, activity.eventType) {
-                    if (activity.eventType == SystemEventType.RINGER_SILENT ||
-                        activity.eventType == SystemEventType.RINGER_VIBRATE
-                    ) {
-                        shakeTarget = 6f
-                        delay(70L)
-                        shakeTarget = -6f
-                        delay(70L)
-                        shakeTarget = 0f
-                    }
-                }
-                val shakeOffset by animateFloatAsState(
-                    targetValue = shakeTarget,
-                    animationSpec = SpringPhysics.RingerShakeSpec,
-                    label = "shake"
-                )
-                Icon(
-                    imageVector = hardwareIcon(activity.eventType),
-                    contentDescription = null,
-                    tint = Color(activity.accentColor),
-                    modifier = Modifier.size(17.dp).offset { IntOffset(shakeOffset.roundToInt(), 0) }
-                )
-                Spacer(modifier = Modifier.width(6.dp))
-                Text(
-                    text = activity.title,
-                    color = Color.White,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f)
-                )
-                if (activity.batteryPercent != null) {
-                    Text("${activity.batteryPercent}%", color = Color(activity.accentColor), fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                }
-            }
-
-            is LiveActivity.NotificationAlert -> {
-                if (activity.appIcon != null) {
-                    Image(
-                        bitmap = activity.appIcon.asImageBitmap(),
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp).clip(CircleShape)
-                    )
-                } else {
-                    Icon(Icons.Rounded.Notifications, null, tint = Color(activity.accentColor), modifier = Modifier.size(16.dp))
-                }
-                Spacer(modifier = Modifier.width(8.dp))
-                Text(
-                    text = activity.title,
-                    color = Color.White,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Medium,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f)
-                )
-            }
-        }
-    }
-}
-
-@Composable
 private fun ExpandedActivityView(activity: LiveActivity, animationsFrozen: Boolean) {
     val context = LocalContext.current
+    val focusManager = LocalFocusManager.current
 
     when (activity) {
         is LiveActivity.MediaPlayback -> {
@@ -515,9 +614,8 @@ private fun ExpandedActivityView(activity: LiveActivity, animationsFrozen: Boole
                         } else {
                             0L
                         }
-                        val computed = (activity.positionMs + elapsedSinceUpdate)
+                        livePosMs = (activity.positionMs + elapsedSinceUpdate)
                             .coerceIn(0L, activity.durationMs.coerceAtLeast(1L))
-                        livePosMs = computed
                     }
                     if (!activity.isPlaying || animationsFrozen) break
                     delay(450L)
@@ -538,29 +636,56 @@ private fun ExpandedActivityView(activity: LiveActivity, animationsFrozen: Boole
                         IslandRepository.setExpanded(false)
                     }
                 ) {
-                    if (activity.albumArt != null) {
-                        Image(
-                            bitmap = activity.albumArt.asImageBitmap(),
-                            contentDescription = null,
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier.size(50.dp).clip(RoundedCornerShape(14.dp))
-                        )
-                    } else {
-                        Box(
-                            modifier = Modifier.size(50.dp).clip(RoundedCornerShape(14.dp)).background(Color(0xFF18181B)),
-                            contentAlignment = Alignment.Center
-                        ) {
+                    Box(
+                        modifier = Modifier
+                            .size(56.dp)
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(
+                                Brush.radialGradient(
+                                    listOf(Color(activity.dominantColor).copy(alpha = 0.45f), Color(0xFF18181B))
+                                )
+                            ),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        if (activity.albumArt != null) {
+                            Image(
+                                bitmap = activity.albumArt.asImageBitmap(),
+                                contentDescription = null,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.fillMaxSize()
+                            )
+                        } else {
                             Icon(Icons.Rounded.PlayArrow, null, tint = Color(activity.dominantColor))
                         }
                     }
                     Spacer(modifier = Modifier.width(12.dp))
                     Column(modifier = Modifier.weight(1f)) {
-                        Text(activity.title, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text(activity.artist, color = Color(0xFFD4D4D8), fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(
+                            text = activity.title,
+                            color = Color.White,
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            modifier = Modifier.basicMarquee()
+                        )
+                        Text(
+                            text = activity.artist,
+                            color = Color(0xFFD4D4D8),
+                            fontSize = 12.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
                         if (activity.album.isNotEmpty()) {
-                            Text(activity.album, color = Color(0xFFA1A1AA), fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(
+                                text = activity.album,
+                                color = Color(0xFFA1A1AA),
+                                fontSize = 10.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
                         }
                     }
+                    Spacer(modifier = Modifier.width(6.dp))
                     WaveformVisualizer(
                         isPlaying = activity.isPlaying,
                         animationsFrozen = animationsFrozen,
@@ -569,6 +694,9 @@ private fun ExpandedActivityView(activity: LiveActivity, animationsFrozen: Boole
                         width = 28.dp,
                         height = 20.dp
                     )
+                    IconButton(onClick = { IslandRepository.setExpanded(false) }, modifier = Modifier.size(28.dp)) {
+                        Icon(Icons.Rounded.Close, "Collapse", tint = Color(0xFFA1A1AA), modifier = Modifier.size(16.dp))
+                    }
                 }
 
                 if (activity.durationMs > 0L) {
@@ -588,14 +716,14 @@ private fun ExpandedActivityView(activity: LiveActivity, animationsFrozen: Boole
                                 activeTrackColor = Color(activity.accentColor),
                                 inactiveTrackColor = Color.White.copy(alpha = 0.22f)
                             ),
-                            modifier = Modifier.height(20.dp)
+                            modifier = Modifier.height(22.dp)
                         )
                         Row(
                             modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            Text(formatDurationMs(livePosMs), color = Color(0xFFA1A1AA), fontSize = 10.sp)
-                            Text(formatDurationMs(activity.durationMs), color = Color(0xFFA1A1AA), fontSize = 10.sp)
+                            Text(formatDurationMs(livePosMs), color = Color(0xFFA1A1AA), fontSize = 10.sp, style = TabularStyle)
+                            Text(formatDurationMs(activity.durationMs), color = Color(0xFFA1A1AA), fontSize = 10.sp, style = TabularStyle)
                         }
                     }
                 }
@@ -605,12 +733,15 @@ private fun ExpandedActivityView(activity: LiveActivity, animationsFrozen: Boole
                     horizontalArrangement = Arrangement.SpaceEvenly,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    IconButton(onClick = { MediaSessionTracker.skipToPrevious() }, modifier = Modifier.size(36.dp)) {
+                    IconButton(onClick = { MediaSessionTracker.skipToPrevious() }, modifier = Modifier.size(34.dp)) {
                         Icon(Icons.Rounded.SkipPrevious, "Previous", tint = Color.White)
+                    }
+                    IconButton(onClick = { MediaSessionTracker.seekBy(-10_000L) }, modifier = Modifier.size(34.dp)) {
+                        Icon(Icons.Rounded.Replay10, "Back 10s", tint = Color(0xFFD4D4D8), modifier = Modifier.size(20.dp))
                     }
                     IconButton(
                         onClick = { MediaSessionTracker.togglePlayPause() },
-                        modifier = Modifier.size(42.dp).clip(CircleShape).background(Color(activity.dominantColor).copy(alpha = 0.28f))
+                        modifier = Modifier.size(44.dp).clip(CircleShape).background(Color(activity.dominantColor).copy(alpha = 0.30f))
                     ) {
                         Icon(
                             if (activity.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
@@ -618,8 +749,22 @@ private fun ExpandedActivityView(activity: LiveActivity, animationsFrozen: Boole
                             tint = Color.White
                         )
                     }
-                    IconButton(onClick = { MediaSessionTracker.skipToNext() }, modifier = Modifier.size(36.dp)) {
+                    IconButton(onClick = { MediaSessionTracker.seekBy(10_000L) }, modifier = Modifier.size(34.dp)) {
+                        Icon(Icons.Rounded.Forward10, "Forward 10s", tint = Color(0xFFD4D4D8), modifier = Modifier.size(20.dp))
+                    }
+                    IconButton(onClick = { MediaSessionTracker.skipToNext() }, modifier = Modifier.size(34.dp)) {
                         Icon(Icons.Rounded.SkipNext, "Next", tint = Color.White)
+                    }
+                    if (activity.contentIntent != null) {
+                        IconButton(
+                            onClick = {
+                                IslandNotificationListener.firePendingIntent(activity.contentIntent)
+                                IslandRepository.setExpanded(false)
+                            },
+                            modifier = Modifier.size(34.dp)
+                        ) {
+                            Icon(Icons.AutoMirrored.Rounded.OpenInNew, "Open App", tint = Color(activity.accentColor), modifier = Modifier.size(18.dp))
+                        }
                     }
                 }
             }
@@ -641,6 +786,9 @@ private fun ExpandedActivityView(activity: LiveActivity, animationsFrozen: Boole
                     }
                     if (activity.startTimeElapsedMs != null) {
                         LiveChronometerText(activity.startTimeElapsedMs, isCountDown = false, isPaused = false, color = Color(0xFF22C55E))
+                    }
+                    IconButton(onClick = { IslandRepository.setExpanded(false) }, modifier = Modifier.size(28.dp)) {
+                        Icon(Icons.Rounded.Close, "Collapse", tint = Color(0xFFA1A1AA), modifier = Modifier.size(16.dp))
                     }
                 }
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
@@ -697,6 +845,9 @@ private fun ExpandedActivityView(activity: LiveActivity, animationsFrozen: Boole
                         Text("ETA ${activity.etaText}", color = Color(0xFF38BDF8), fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                     }
                 }
+                IconButton(onClick = { IslandRepository.setExpanded(false) }, modifier = Modifier.size(28.dp)) {
+                    Icon(Icons.Rounded.Close, "Collapse", tint = Color(0xFFA1A1AA), modifier = Modifier.size(16.dp))
+                }
             }
         }
 
@@ -709,7 +860,7 @@ private fun ExpandedActivityView(activity: LiveActivity, animationsFrozen: Boole
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
                     Icon(Icons.Rounded.Timer, null, tint = Color(0xFFF59E0B), modifier = Modifier.size(28.dp))
                     Spacer(modifier = Modifier.width(12.dp))
                     Column {
@@ -737,13 +888,16 @@ private fun ExpandedActivityView(activity: LiveActivity, animationsFrozen: Boole
                         CircularProgressIndicator(color = Color(0xFF38BDF8), strokeWidth = 3.dp)
                     } else {
                         CircularProgressIndicator(progress = { frac }, color = Color(0xFF38BDF8), strokeWidth = 3.dp)
-                        Text("${(frac * 100).toInt()}%", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        Text("${(frac * 100).toInt()}%", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold, style = TabularStyle)
                     }
                 }
                 Spacer(modifier = Modifier.width(12.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     Text(activity.title, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(activity.subtitle.ifEmpty { "In progress" }, color = Color(0xFFA1A1AA), fontSize = 12.sp, maxLines = 2)
+                }
+                IconButton(onClick = { IslandRepository.setExpanded(false) }, modifier = Modifier.size(28.dp)) {
+                    Icon(Icons.Rounded.Close, "Collapse", tint = Color(0xFFA1A1AA), modifier = Modifier.size(16.dp))
                 }
             }
         }
@@ -763,6 +917,9 @@ private fun ExpandedActivityView(activity: LiveActivity, animationsFrozen: Boole
                         Text(activity.subtitle, color = Color(0xFFA1A1AA), fontSize = 12.sp)
                     }
                 }
+                IconButton(onClick = { IslandRepository.setExpanded(false) }, modifier = Modifier.size(28.dp)) {
+                    Icon(Icons.Rounded.Close, "Collapse", tint = Color(0xFFA1A1AA), modifier = Modifier.size(16.dp))
+                }
             }
         }
 
@@ -772,6 +929,7 @@ private fun ExpandedActivityView(activity: LiveActivity, animationsFrozen: Boole
                 Row(
                     modifier = Modifier.fillMaxWidth().clickable {
                         IslandNotificationListener.firePendingIntent(activity.contentIntent)
+                        focusManager.clearFocus()
                         IslandRepository.setExpanded(false)
                     },
                     verticalAlignment = Alignment.CenterVertically
@@ -790,6 +948,15 @@ private fun ExpandedActivityView(activity: LiveActivity, animationsFrozen: Boole
                         IconButton(onClick = { IslandNotificationListener.firePendingIntent(activity.markReadIntent) }) {
                             Icon(Icons.Rounded.Check, "Mark Read", tint = Color(0xFF22C55E))
                         }
+                    }
+                    IconButton(
+                        onClick = {
+                            focusManager.clearFocus()
+                            IslandRepository.setExpanded(false)
+                        },
+                        modifier = Modifier.size(28.dp)
+                    ) {
+                        Icon(Icons.Rounded.Close, "Collapse", tint = Color(0xFFA1A1AA), modifier = Modifier.size(16.dp))
                     }
                 }
 
@@ -811,6 +978,7 @@ private fun ExpandedActivityView(activity: LiveActivity, animationsFrozen: Boole
                             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
                             keyboardActions = KeyboardActions(
                                 onSend = {
+                                    focusManager.clearFocus()
                                     IslandNotificationListener.sendDirectReply(context, activity, replyText)
                                 }
                             ),
@@ -828,6 +996,7 @@ private fun ExpandedActivityView(activity: LiveActivity, animationsFrozen: Boole
                         )
                         IconButton(
                             onClick = {
+                                focusManager.clearFocus()
                                 IslandNotificationListener.sendDirectReply(context, activity, replyText)
                             },
                             modifier = Modifier.size(30.dp)
@@ -849,9 +1018,15 @@ private fun LiveChronometerText(
     color: Color,
     fontSizeSp: Int = 12
 ) {
-    var displayText by remember(baseElapsedMs, isCountDown, isPaused) { mutableStateOf("00:00") }
+    var displayText by remember(baseElapsedMs, isCountDown, isPaused) {
+        mutableStateOf(if (isPaused) "Paused" else "00:00")
+    }
 
     LaunchedEffect(baseElapsedMs, isCountDown, isPaused) {
+        if (isPaused) {
+            displayText = "Paused"
+            return@LaunchedEffect
+        }
         while (true) {
             val now = SystemClock.elapsedRealtime()
             val diffMs = if (isCountDown) {
@@ -863,7 +1038,6 @@ private fun LiveChronometerText(
             val mins = totalSec / 60L
             val secs = totalSec % 60L
             displayText = "%02d:%02d".format(mins, secs)
-            if (isPaused) break
             delay(500L)
         }
     }
@@ -872,7 +1046,8 @@ private fun LiveChronometerText(
         text = displayText,
         color = color,
         fontSize = fontSizeSp.sp,
-        fontWeight = FontWeight.Bold
+        fontWeight = FontWeight.Bold,
+        style = TabularStyle
     )
 }
 

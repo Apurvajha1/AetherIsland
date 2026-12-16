@@ -21,58 +21,45 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.math.abs
 
 class SystemEventReceiver : BroadcastReceiver() {
-
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     override fun onReceive(context: Context, intent: Intent) {
         val action = intent.action ?: return
         val pendingResult = goAsync()
 
-        scope.launch {
+        sharedScope.launch {
             try {
-                val config = SettingsDataStore(context).configFlow.first()
+                val config = withTimeoutOrNull(2500L) {
+                    SettingsDataStore(context.applicationContext).configFlow.first()
+                } ?: IslandRepository.state.value.config
                 IslandRepository.updateConfig(config)
 
                 when (action) {
                     Intent.ACTION_BOOT_COMPLETED,
-                    Intent.ACTION_LOCKED_BOOT_COMPLETED -> {
-                        syncPowerSaveState(context)
-                    }
+                    Intent.ACTION_LOCKED_BOOT_COMPLETED -> syncPowerSaveState(context)
 
                     Intent.ACTION_SCREEN_OFF -> {
                         IslandRepository.setAnimationsFrozen(true)
                         IslandRepository.setExpanded(false)
                     }
 
-                    Intent.ACTION_SCREEN_ON -> {
-                        syncPowerSaveState(context)
-                    }
-
-                    PowerManager.ACTION_POWER_SAVE_MODE_CHANGED -> {
-                        syncPowerSaveState(context)
-                    }
+                    Intent.ACTION_SCREEN_ON,
+                    PowerManager.ACTION_POWER_SAVE_MODE_CHANGED -> syncPowerSaveState(context)
 
                     Intent.ACTION_POWER_CONNECTED -> {
-                        if (config.enableHardwareEvents) {
-                            emitChargerPopup(context, connected = true)
-                        }
+                        if (config.enableHardwareEvents) emitChargerPopup(context, connected = true)
                     }
 
                     Intent.ACTION_POWER_DISCONNECTED -> {
-                        if (config.enableHardwareEvents) {
-                            emitChargerPopup(context, connected = false)
-                        }
+                        if (config.enableHardwareEvents) emitChargerPopup(context, connected = false)
                     }
 
                     AudioManager.RINGER_MODE_CHANGED_ACTION -> {
                         if (config.enableHardwareEvents) {
-                            val mode = intent.getIntExtra(
-                                AudioManager.EXTRA_RINGER_MODE,
-                                AudioManager.RINGER_MODE_NORMAL
-                            )
+                            val mode = intent.getIntExtra(AudioManager.EXTRA_RINGER_MODE, AudioManager.RINGER_MODE_NORMAL)
                             emitRingerPopup(mode)
                         }
                     }
@@ -123,10 +110,7 @@ class SystemEventReceiver : BroadcastReceiver() {
     }
 
     private fun emitChargerPopup(context: Context, connected: Boolean) {
-        val batteryIntent = context.registerReceiver(
-            null,
-            IntentFilter(Intent.ACTION_BATTERY_CHANGED)
-        )
+        val batteryIntent = context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
         val level = batteryIntent?.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) ?: -1
         val scale = batteryIntent?.getIntExtra(BatteryManager.EXTRA_SCALE, 100) ?: 100
         val percent = if (level >= 0 && scale > 0) (level * 100) / scale else null
@@ -144,9 +128,7 @@ class SystemEventReceiver : BroadcastReceiver() {
         val subtitle = buildString {
             if (connected) {
                 append(percent?.let { "$it% Charged" } ?: "Charging")
-                if (watts != null) {
-                    append(" · ${"%.1f".format(watts)}W")
-                }
+                if (watts != null) append(" · ${"%.1f".format(watts)}W")
             } else {
                 append(percent?.let { "$it% Remaining" } ?: "Unplugged")
             }
@@ -155,12 +137,8 @@ class SystemEventReceiver : BroadcastReceiver() {
         IslandRepository.upsertActivity(
             LiveActivity.HardwarePopup(
                 id = "hw_charger",
-                eventType = if (connected) {
-                    SystemEventType.CHARGING_CONNECTED
-                } else {
-                    SystemEventType.CHARGING_DISCONNECTED
-                },
-                title = if (connected) "Charging" else "Charger Removed",
+                eventType = if (connected) SystemEventType.CHARGING_CONNECTED else SystemEventType.CHARGING_DISCONNECTED,
+                title = if (connected) "Charging" else "Unplugged",
                 subtitle = subtitle,
                 batteryPercent = percent,
                 wattageWatts = watts,
@@ -171,21 +149,9 @@ class SystemEventReceiver : BroadcastReceiver() {
 
     private fun emitRingerPopup(ringerMode: Int) {
         val (type, title, color) = when (ringerMode) {
-            AudioManager.RINGER_MODE_SILENT -> Triple(
-                SystemEventType.RINGER_SILENT,
-                "Silent",
-                0xFFEF4444.toInt()
-            )
-            AudioManager.RINGER_MODE_VIBRATE -> Triple(
-                SystemEventType.RINGER_VIBRATE,
-                "Vibrate",
-                0xFFF59E0B.toInt()
-            )
-            else -> Triple(
-                SystemEventType.RINGER_NORMAL,
-                "Ring",
-                0xFF22C55E.toInt()
-            )
+            AudioManager.RINGER_MODE_SILENT -> Triple(SystemEventType.RINGER_SILENT, "Silent", 0xFFEF4444.toInt())
+            AudioManager.RINGER_MODE_VIBRATE -> Triple(SystemEventType.RINGER_VIBRATE, "Vibrate", 0xFFF59E0B.toInt())
+            else -> Triple(SystemEventType.RINGER_NORMAL, "Ring", 0xFF22C55E.toInt())
         }
         IslandRepository.upsertActivity(
             LiveActivity.HardwarePopup(
@@ -224,6 +190,8 @@ class SystemEventReceiver : BroadcastReceiver() {
     }
 
     companion object {
+        private val sharedScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
         fun registerDynamic(context: Context): SystemEventReceiver {
             val receiver = SystemEventReceiver()
             val filter = IntentFilter().apply {

@@ -5,6 +5,8 @@
 **Zero-ad, open-source Dynamic Island for Android (API 29–36 / Android 10–16)**  
 Built with **Kotlin 2.0**, **Jetpack Compose**, **Material You**, and **120Hz Spring Physics**.
 
+> **100% AI-Built Project:** This entire application, architecture, CI/CD pipeline, and documentation were created **100% with the help of AI**.
+
 [![Android CI & Release](https://img.shields.io/badge/CI-GitHub%20Actions-2088FF?style=for-the-badge&logo=github-actions&logoColor=white)](.github/workflows/release.yml)
 [![Kotlin](https://img.shields.io/badge/Kotlin-2.0.21-7F52FF?style=for-the-badge&logo=kotlin&logoColor=white)](https://kotlinlang.org)
 [![Jetpack Compose](https://img.shields.io/badge/Jetpack%20Compose-BOM%202024.10.01-4285F4?style=for-the-badge&logo=jetpackcompose&logoColor=white)](https://developer.android.com/jetpack/compose)
@@ -15,60 +17,49 @@ Built with **Kotlin 2.0**, **Jetpack Compose**, **Material You**, and **120Hz Sp
 
 ---
 
+## Important Warnings (Read Before Installing)
+
+> [!WARNING]
+> **Experimental Software — Use at Your Own Risk**  
+> AetherIsland is an experimental, AI-authored open-source project. Overlay behavior, cutout alignment, and OEM notification templates vary across manufacturers (Samsung OneUI, Xiaomi HyperOS/MIUI, OnePlus/OPPO ColorOS, Pixel, etc.).
+
+> [!CAUTION]
+> **Android 14 / 15 / 16 Sideloaded APK "Restricted Settings" Block**  
+> When installing `app-debug.apk` outside the Play Store, Android automatically greys out **Accessibility** and **Notification Access**.  
+> **Fix:** Open **Settings -> Apps -> AetherIsland** (or tap **Open App Info** inside the app's Setup tab) -> tap the **top-right 3-dot menu (`⋮`)** -> tap **Allow restricted settings**.
+
+> [!NOTE]
+> **Accessibility Service & Privacy**  
+> AetherIsland requests `BIND_ACCESSIBILITY_SERVICE` **only** to render the `TYPE_ACCESSIBILITY_OVERLAY` window above the status bar. It requests **no `INTERNET` permission**, contains **zero ads or analytics**, and never logs or transmits screen content.
+
+> [!IMPORTANT]
+> **OEM Battery Killers**  
+> Devices running MIUI/HyperOS, ColorOS/OxygenOS, FuntouchOS, or OneUI aggressively kill background `NotificationListenerService` processes. Grant **Unrestricted Battery Usage** in the Setup tab and lock the app in Recents if needed.
+
+---
+
 ## Features
 
-- **120Hz Spring Physics & Material You Companion UI**  
-  Dynamic Color (`dynamicDarkColorScheme`) on Android 12+, tonal elevation cards, and silky spring-driven pill morphing (`Hidden` -> `Compact Pill` -> `Split Dual-Pill` -> `Expanded Card`).
+- **Winged Camera-Cutout Layout**  
+  Splits the compact pill into a **Left Wing + Center Cutout Gap + Right Wing** so your physical punch-hole camera never covers song titles, caller names, or timers.
+- **Material You Companion App**  
+  Uses `dynamicDarkColorScheme` on Android 12+, expressive 22–28dp tonal cards, live `Preview Pill` / `Preview Music` buttons, and 120Hz zero-lag calibration sliders.
 - **Live Media Player & Album-Art Tinting**  
-  Syncs with `MediaSessionManager`, extracts vibrant & dark-muted colors via Android `Palette`, renders a 5-bar organic waveform visualizer, and supports real-time interpolated seek scrubbing (`MM:SS / MM:SS`), play/pause, skip, and tap-to-open-app.
+  Syncs with `MediaSessionManager`, extracts vibrant & dark-muted colors via Android `Palette`, renders a dual-gradient 5-bar waveform, and supports real-time interpolated scrubbing (`MM:SS / MM:SS`), `-10s` / `+10s` seek, skip, play/pause, and tap-to-open-app.
 - **Split Dual-Pill Mode**  
-  Displays a detached secondary circular bubble `6dp` apart when two live activities run simultaneously (e.g., music + timer or navigation).
-- **Calls, Navigation, Timers & Progress Rings**  
-  - Incoming & ongoing call controls (Accept, Decline, Mute, Speaker, Hang up) with live `MM:SS` chronometer.  
-  - Google Maps & Waze turn-by-turn directional arrows, distance, and ETA.  
-  - Live countdown/countup timers and circular download/delivery progress rings.
-- **Hardware Event Popups**  
-  Charging wattage (`W`) & battery percentage, Bluetooth earbud connection banners, ringer mode (Silent/Vibrate/Ring) with spring shake, and active Screen Recording / Personal Hotspot indicators.
-- **Inline Direct Reply (`RemoteInput`)**  
-  Dynamically toggles `FLAG_NOT_FOCUSABLE` only while typing inside an expanded notification reply field, then immediately restores system back-navigation and keyboard behavior.
-- **Cutout Auto-Centering & 1px Calibration**  
-  Reads `WindowInsets.displayCutout` (`boundingRects`) automatically and provides a +/- 1px live calibration screen with an invisible `10dp` bottom touch-padding hit-box so the status bar never steals taps.
-- **Battery & Ghost-Pill Safe**  
-  Syncs against `getActiveNotifications()` to prevent stuck pills and freezes decorative waveform animations when `ACTION_SCREEN_OFF` or Power Saver mode is active.
+  Shows a detached secondary circular bubble `6dp` apart when two live activities run simultaneously.
+- **Calls, Navigation, Timers, Progress Rings & Hardware Popups**  
+  Incoming/ongoing call controls, Google Maps/Waze turn-by-turn arrows & ETA, live `MM:SS` chronometers, download/delivery progress rings, charger wattage/battery %, Bluetooth earbuds, ringer mode shake, and inline `RemoteInput` direct reply.
 
 ---
 
-## Architecture
+## Setup
 
-```
-com.aetherisland.app
-├── data/datastore/        # Jetpack DataStore preferences (calibration, toggles, app filter)
-├── domain/
-│   ├── model/             # IslandMode, IslandConfig, IslandState, LiveActivity hierarchy
-│   └── repository/        # Thread-safe StateFlow state holder & ghost-pill sync
-├── receiver/              # SystemEventReceiver (Boot, Charger, Bluetooth, Ringer, Power Saver)
-├── service/
-│   ├── IslandAccessibilityService.kt
-│   ├── IslandNotificationListener.kt
-│   ├── MediaSessionTracker.kt
-│   └── ServiceLifecycleOwner.kt
-└── ui/
-    ├── overlay/           # OverlayWindowManager, SpringPhysics, WaveformVisualizer, IslandComposables
-    ├── screens/           # PermissionsOnboarding, CalibrationScreen, AppFilterScreen
-    ├── theme/             # Material You Dynamic Color & Shapes
-    └── MainActivity.kt
-```
-
----
-
-## Setup & Android 14–16 Sideloaded APK Note
-
-1. Install `app-debug.apk` (or `app-release-unsigned.apk` signed with your key) from **GitHub Releases**.
-2. Open **AetherIsland -> Setup**:
-   - **Android 14 / 15 / 16 Restricted Settings:** If Accessibility or Notification Access is greyed out after sideloading, tap **Open App Info (Restricted Settings)** -> tap the top-right **3-dot menu** -> **Allow restricted settings**.
-   - Enable **Accessibility Overlay Service**.
-   - Enable **Notification & Media Listener**.
-   - Grant **Unrestricted Battery Usage** to prevent OEM task killers (MIUI, HyperOS, OneUI, ColorOS) from stopping background sync.
+1. Download `app-debug.apk` from **GitHub Releases** and install it.
+2. Open **AetherIsland -> Setup**.
+3. Follow the **Restricted Settings** warning if on Android 13–16.
+4. Enable **Accessibility Overlay Service**, **Notification & Media Listener**, and **Unrestricted Battery Usage**.
+5. Open **Calibrate** -> tap **Music** or **Pill** -> adjust **Camera Cutout Gap** and **X/Y offsets** to match your punch-hole camera.
 
 ---
 
@@ -82,10 +73,7 @@ gradle assembleDebug assembleRelease
 
 ---
 
-## Contributing
+## Contributing & License
 
-Contributions, bug reports, and feature requests are welcome! See [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request.
-
-## License
-
-Released under the [MIT License](LICENSE).
+- Contributions are welcome—see [CONTRIBUTING.md](CONTRIBUTING.md).
+- Released under the [MIT License](LICENSE).

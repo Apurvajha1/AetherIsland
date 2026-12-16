@@ -82,7 +82,7 @@ sealed interface LiveActivity {
         val batteryPercent: Int? = null,
         val wattageWatts: Float? = null,
         val accentColor: Int = 0xFF38BDF8.toInt(),
-        val expiresAtMs: Long = System.currentTimeMillis() + 3200L
+        val expiresAtMs: Long = System.currentTimeMillis() + 3400L
     ) : LiveActivity
 
     data class Navigation(
@@ -167,10 +167,12 @@ sealed interface LiveActivity {
 @Immutable
 data class IslandConfig(
     val enabled: Boolean = true,
+    val onboardingCompleted: Boolean = false,
     val offsetX: Int = 0,
-    val offsetY: Int = 12,
-    val compactWidthDp: Float = 126f,
-    val compactHeightDp: Float = 34f,
+    val offsetY: Int = 8,
+    val compactWidthDp: Float = 148f,
+    val compactHeightDp: Float = 36f,
+    val cutoutGapDp: Float = 36f,
     val cornerRadiusDp: Float = 24f,
     val autoCenterCutout: Boolean = true,
     val enableMedia: Boolean = true,
