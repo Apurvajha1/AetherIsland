@@ -7,6 +7,19 @@ import android.media.session.MediaSession
 import android.os.SystemClock
 import androidx.compose.runtime.Immutable
 
+enum class AppThemeId(val displayName: String) {
+    SUNLIT_CLAUDE("Sunlit"),
+    SAKURA_BLOSSOM("Sakura"),
+    MATCHA_MORNING("Matcha"),
+    MIDNIGHT_OBSIDIAN("Obsidian")
+}
+
+enum class AnimeMascotId(val displayName: String, val subtitle: String) {
+    HINATA("Hinata", "Sunlit Amber"),
+    SAKURA("Sakura", "Blossom Pink"),
+    SORA("Sora", "Cyber Cyan")
+}
+
 enum class IslandMode {
     HIDDEN,
     COMPACT_PILL,
@@ -169,6 +182,8 @@ sealed interface LiveActivity {
 data class IslandConfig(
     val enabled: Boolean = true,
     val onboardingCompleted: Boolean = false,
+    val appTheme: AppThemeId = AppThemeId.SUNLIT_CLAUDE,
+    val mascotId: AnimeMascotId = AnimeMascotId.HINATA,
     val offsetX: Int = 0,
     val offsetY: Int = 6,
     val compactWidthDp: Float = 136f,

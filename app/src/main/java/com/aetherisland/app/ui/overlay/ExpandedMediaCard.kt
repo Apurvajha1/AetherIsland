@@ -14,13 +14,13 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
@@ -116,224 +116,230 @@ fun ExpandedMediaCard(
         label = "favScale"
     )
 
-    Column(
-        modifier = Modifier.fillMaxSize(),
-        verticalArrangement = Arrangement.SpaceBetween
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically
+    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        val isCompactWidth = maxWidth < 310.dp
+        val artSize = if (isCompactWidth) 54.dp else 62.dp
+        val playSize = if (isCompactWidth) 40.dp else 44.dp
+
+        Column(
+            modifier = Modifier.fillMaxSize(),
+            verticalArrangement = Arrangement.SpaceBetween
         ) {
-            Box(
-                modifier = Modifier
-                    .size(70.dp)
-                    .clickable {
-                        try {
-                            media.contentIntent?.send()
-                        } catch (_: Exception) {
-                        }
-                    },
-                contentAlignment = Alignment.Center
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
             ) {
                 Box(
                     modifier = Modifier
-                        .size(70.dp)
-                        .graphicsLayer {
-                            scaleX = artBreath * 1.16f
-                            scaleY = artBreath * 1.16f
-                        }
-                        .background(
-                            Brush.radialGradient(
-                                listOf(dominant.copy(alpha = 0.58f), accent.copy(alpha = 0.24f), Color.Transparent)
-                            ),
-                            shape = CircleShape
-                        )
-                )
-
-                val art = media.albumArt
-                if (art != null) {
-                    Image(
-                        bitmap = art.asImageBitmap(),
-                        contentDescription = media.album,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier
-                            .size(64.dp)
-                            .graphicsLayer {
-                                scaleX = artBreath
-                                scaleY = artBreath
-                                shape = RoundedCornerShape(16.dp)
-                                clip = true
+                        .size(artSize + 6.dp)
+                        .clickable {
+                            try {
+                                media.contentIntent?.send()
+                            } catch (_: Exception) {
                             }
-                            .border(
-                                1.dp,
-                                Brush.verticalGradient(
-                                    listOf(Color.White.copy(alpha = 0.44f), dominant.copy(alpha = 0.22f))
-                                ),
-                                RoundedCornerShape(16.dp)
-                            )
-                    )
-                } else {
+                        },
+                    contentAlignment = Alignment.Center
+                ) {
                     Box(
                         modifier = Modifier
-                            .size(64.dp)
-                            .clip(RoundedCornerShape(16.dp))
+                            .size(artSize + 6.dp)
+                            .graphicsLayer {
+                                scaleX = artBreath * 1.16f
+                                scaleY = artBreath * 1.16f
+                            }
                             .background(
-                                Brush.linearGradient(
-                                    listOf(dominant.copy(alpha = 0.46f), accent.copy(alpha = 0.28f))
-                                )
+                                Brush.radialGradient(
+                                    listOf(dominant.copy(alpha = 0.58f), accent.copy(alpha = 0.24f), Color.Transparent)
+                                ),
+                                shape = CircleShape
                             )
-                            .border(1.dp, Color.White.copy(alpha = 0.22f), RoundedCornerShape(16.dp)),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Headphones,
-                            contentDescription = null,
-                            tint = Color.White,
-                            modifier = Modifier.size(28.dp)
+                    )
+
+                    val art = media.albumArt
+                    if (art != null) {
+                        Image(
+                            bitmap = art.asImageBitmap(),
+                            contentDescription = media.album,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier
+                                .size(artSize)
+                                .graphicsLayer {
+                                    scaleX = artBreath
+                                    scaleY = artBreath
+                                    shape = RoundedCornerShape(16.dp)
+                                    clip = true
+                                }
+                                .border(
+                                    1.dp,
+                                    Brush.verticalGradient(
+                                        listOf(Color.White.copy(alpha = 0.44f), dominant.copy(alpha = 0.22f))
+                                    ),
+                                    RoundedCornerShape(16.dp)
+                                )
                         )
+                    } else {
+                        Box(
+                            modifier = Modifier
+                                .size(artSize)
+                                .clip(RoundedCornerShape(16.dp))
+                                .background(
+                                    Brush.linearGradient(
+                                        listOf(dominant.copy(alpha = 0.46f), accent.copy(alpha = 0.28f))
+                                    )
+                                )
+                                .border(1.dp, Color.White.copy(alpha = 0.22f), RoundedCornerShape(16.dp)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Headphones,
+                                contentDescription = null,
+                                tint = Color.White,
+                                modifier = Modifier.size(26.dp)
+                            )
+                        }
                     }
                 }
-            }
 
-            Spacer(modifier = Modifier.width(12.dp))
+                Spacer(modifier = Modifier.width(10.dp))
 
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = media.title,
-                    color = Color.White,
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1,
-                    modifier = Modifier.basicMarquee()
-                )
-                Spacer(modifier = Modifier.height(2.dp))
-                Text(
-                    text = media.artist,
-                    color = Color.White.copy(alpha = 0.76f),
-                    fontSize = 12.sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                if (media.album.isNotBlank()) {
+                Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = media.album,
-                        color = dominant.copy(alpha = 0.92f),
-                        fontSize = 10.sp,
+                        text = media.title,
+                        color = Color.White,
+                        fontSize = if (isCompactWidth) 14.sp else 15.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        modifier = Modifier.basicMarquee()
+                    )
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = media.artist,
+                        color = Color.White.copy(alpha = 0.76f),
+                        fontSize = 12.sp,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
+                    if (media.album.isNotBlank()) {
+                        Text(
+                            text = media.album,
+                            color = dominant.copy(alpha = 0.92f),
+                            fontSize = 10.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.width(6.dp))
+
+                WaveformVisualizer(
+                    isPlaying = media.isPlaying,
+                    animationsFrozen = animationsFrozen,
+                    tintColor = dominant,
+                    accentColor = accent,
+                    width = 20.dp,
+                    height = 16.dp
+                )
+
+                IconButton(
+                    onClick = { MediaSessionTracker.toggleFavorite() },
+                    modifier = Modifier.size(30.dp)
+                ) {
+                    Icon(
+                        imageVector = if (media.isFavorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
+                        contentDescription = "Favorite song",
+                        tint = if (media.isFavorite) Color(0xFFF43F5E) else Color.White.copy(alpha = 0.75f),
+                        modifier = Modifier
+                            .size(18.dp)
+                            .graphicsLayer {
+                                scaleX = favScale
+                                scaleY = favScale
+                            }
+                    )
+                }
+
+                IconButton(onClick = onClose, modifier = Modifier.size(28.dp)) {
+                    Icon(Icons.Rounded.Close, contentDescription = "Collapse", tint = Color.White.copy(alpha = 0.7f), modifier = Modifier.size(16.dp))
                 }
             }
 
-            Spacer(modifier = Modifier.width(6.dp))
-
-            WaveformVisualizer(
-                isPlaying = media.isPlaying,
-                animationsFrozen = animationsFrozen,
-                tintColor = dominant,
-                accentColor = accent,
-                width = 22.dp,
-                height = 18.dp
-            )
-
-            IconButton(
-                onClick = { MediaSessionTracker.toggleFavorite() },
-                modifier = Modifier.size(30.dp)
-            ) {
-                Icon(
-                    imageVector = if (media.isFavorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
-                    contentDescription = "Favorite song",
-                    tint = if (media.isFavorite) Color(0xFFF43F5E) else Color.White.copy(alpha = 0.75f),
-                    modifier = Modifier
-                        .size(18.dp)
-                        .graphicsLayer {
-                            scaleX = favScale
-                            scaleY = favScale
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Slider(
+                    value = currentFraction,
+                    onValueChange = { f ->
+                        isScrubbing = true
+                        scrubFraction = f
+                    },
+                    onValueChangeFinished = {
+                        if (media.durationMs > 0L) {
+                            MediaSessionTracker.seekTo((scrubFraction * media.durationMs).toLong())
                         }
+                        isScrubbing = false
+                    },
+                    colors = SliderDefaults.colors(
+                        thumbColor = Color.White,
+                        activeTrackColor = dominant,
+                        inactiveTrackColor = Color.White.copy(alpha = 0.20f)
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(22.dp)
                 )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    val shownMs = if (isScrubbing) (scrubFraction * media.durationMs).toLong() else livePosMs
+                    Text(
+                        text = formatTimeMs(shownMs),
+                        style = TabularStyle,
+                        color = Color.White.copy(alpha = 0.68f),
+                        fontSize = 10.sp
+                    )
+                    Text(
+                        text = formatTimeMs(media.durationMs),
+                        style = TabularStyle,
+                        color = Color.White.copy(alpha = 0.68f),
+                        fontSize = 10.sp
+                    )
+                }
             }
 
-            IconButton(onClick = onClose, modifier = Modifier.size(28.dp)) {
-                Icon(Icons.Rounded.Close, contentDescription = "Collapse", tint = Color.White.copy(alpha = 0.7f), modifier = Modifier.size(16.dp))
-            }
-        }
-
-        Column(modifier = Modifier.fillMaxWidth()) {
-            Slider(
-                value = currentFraction,
-                onValueChange = { f ->
-                    isScrubbing = true
-                    scrubFraction = f
-                },
-                onValueChangeFinished = {
-                    if (media.durationMs > 0L) {
-                        MediaSessionTracker.seekTo((scrubFraction * media.durationMs).toLong())
-                    }
-                    isScrubbing = false
-                },
-                colors = SliderDefaults.colors(
-                    thumbColor = Color.White,
-                    activeTrackColor = dominant,
-                    inactiveTrackColor = Color.White.copy(alpha = 0.20f)
-                ),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(22.dp)
-            )
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween
+                horizontalArrangement = Arrangement.SpaceEvenly,
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                val shownMs = if (isScrubbing) (scrubFraction * media.durationMs).toLong() else livePosMs
-                Text(
-                    text = formatTimeMs(shownMs),
-                    style = TabularStyle,
-                    color = Color.White.copy(alpha = 0.68f),
-                    fontSize = 10.sp
-                )
-                Text(
-                    text = formatTimeMs(media.durationMs),
-                    style = TabularStyle,
-                    color = Color.White.copy(alpha = 0.68f),
-                    fontSize = 10.sp
-                )
-            }
-        }
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceEvenly,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            IconButton(onClick = { MediaSessionTracker.seekBy(-10_000L) }, modifier = Modifier.size(34.dp)) {
-                Icon(Icons.Rounded.Replay10, contentDescription = "Back 10s", tint = Color.White.copy(alpha = 0.85f), modifier = Modifier.size(20.dp))
-            }
-            IconButton(onClick = { MediaSessionTracker.skipToPrevious() }, modifier = Modifier.size(36.dp)) {
-                Icon(Icons.Rounded.SkipPrevious, contentDescription = "Previous", tint = Color.White, modifier = Modifier.size(24.dp))
-            }
-            Box(
-                modifier = Modifier
-                    .size(44.dp)
-                    .clip(CircleShape)
-                    .background(
-                        Brush.linearGradient(listOf(dominant.copy(alpha = 0.50f), accent.copy(alpha = 0.38f)))
+                IconButton(onClick = { MediaSessionTracker.seekBy(-10_000L) }, modifier = Modifier.size(34.dp)) {
+                    Icon(Icons.Rounded.Replay10, contentDescription = "Back 10s", tint = Color.White.copy(alpha = 0.85f), modifier = Modifier.size(20.dp))
+                }
+                IconButton(onClick = { MediaSessionTracker.skipToPrevious() }, modifier = Modifier.size(36.dp)) {
+                    Icon(Icons.Rounded.SkipPrevious, contentDescription = "Previous", tint = Color.White, modifier = Modifier.size(24.dp))
+                }
+                Box(
+                    modifier = Modifier
+                        .size(playSize)
+                        .clip(CircleShape)
+                        .background(
+                            Brush.linearGradient(listOf(dominant.copy(alpha = 0.50f), accent.copy(alpha = 0.38f)))
+                        )
+                        .border(1.dp, Color.White.copy(alpha = 0.30f), CircleShape)
+                        .clickable { MediaSessionTracker.togglePlayPause() },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = if (media.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                        contentDescription = if (media.isPlaying) "Pause" else "Play",
+                        tint = Color.White,
+                        modifier = Modifier.size(24.dp)
                     )
-                    .border(1.dp, Color.White.copy(alpha = 0.30f), CircleShape)
-                    .clickable { MediaSessionTracker.togglePlayPause() },
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = if (media.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                    contentDescription = if (media.isPlaying) "Pause" else "Play",
-                    tint = Color.White,
-                    modifier = Modifier.size(24.dp)
-                )
-            }
-            IconButton(onClick = { MediaSessionTracker.skipToNext() }, modifier = Modifier.size(36.dp)) {
-                Icon(Icons.Rounded.SkipNext, contentDescription = "Next", tint = Color.White, modifier = Modifier.size(24.dp))
-            }
-            IconButton(onClick = { MediaSessionTracker.seekBy(10_000L) }, modifier = Modifier.size(34.dp)) {
-                Icon(Icons.Rounded.Forward10, contentDescription = "Forward 10s", tint = Color.White.copy(alpha = 0.85f), modifier = Modifier.size(20.dp))
+                }
+                IconButton(onClick = { MediaSessionTracker.skipToNext() }, modifier = Modifier.size(36.dp)) {
+                    Icon(Icons.Rounded.SkipNext, contentDescription = "Next", tint = Color.White, modifier = Modifier.size(24.dp))
+                }
+                IconButton(onClick = { MediaSessionTracker.seekBy(10_000L) }, modifier = Modifier.size(34.dp)) {
+                    Icon(Icons.Rounded.Forward10, contentDescription = "Forward 10s", tint = Color.White.copy(alpha = 0.85f), modifier = Modifier.size(20.dp))
+                }
             }
         }
     }

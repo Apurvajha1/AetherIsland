@@ -18,8 +18,10 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.aetherisland.app.domain.model.AnimeMascotId
 import kotlinx.coroutines.delay
 import kotlin.math.floor
 
@@ -30,207 +32,193 @@ enum class MascotMood {
     MUSIC
 }
 
-private val PixelPalette = mapOf(
-    'O' to Color(0xFF2B211B),
-    'B' to Color(0xFFD97757),
-    'L' to Color(0xFFF3A683),
-    'V' to Color(0xFF231915),
-    'S' to Color(0xFFFDE68A),
-    'A' to Color(0xFFF59E0B),
-    'W' to Color(0xFFFFFBF7),
-    'P' to Color(0xFFE05D44),
-    'G' to Color(0xFF2E8B6E),
-    'R' to Color(0xFFDC2626)
+// 24x24 detailed pixel-art anime girl sprite
+// O = outline, H = hair main, h = hair highlight, d = hair shadow
+// S = skin, s = skin shadow, E = eye iris, e = eye dark, W = eye shine
+// C = cheek blush, R = ribbon/hairpin/headphones, B = outfit main, b = outfit accent, K = sparkle/note
+private val AnimeGirlSprite24 = listOf(
+    ".......OOOOOOOOOO.......",
+    ".....OOHHHHHHHHHHOO.....",
+    "....OHHhHHHHHHHHHhHO....",
+    "...OHHhHHHHHHHHHHHhHO...",
+    "..OHHHhHHHHHHHHHHHhHHO..",
+    "..OHHRRHHHHHHHHHHHRHHO..",
+    ".OHHHRRHHSSSSSSSHHHHHO..",
+    ".OHHHHHSSsSSSSSsSSHHHO..",
+    ".OHHHHSSWWWWSSWWWWSSHO..",
+    ".OHHHHSSWEeeSSWEeeSSHO..",
+    ".OHdHHSSSEeESSEeESSSHO..",
+    ".OHdHHSSCCSSSSSSCCSSHO..",
+    ".OHdHHHSSSSSSSSSSSSSHO..",
+    "..OdHHHHSSSsSSsSSSSHO...",
+    "..OdHHHHHOSSSSSSOOHHO...",
+    "...OdddOOBBBBBBBBOOHO...",
+    "....OOOOBBbbBbbBBBOOO...",
+    "...OOBBBBBbBBBbBBBBBOO..",
+    "..OBBBSSBBBBBBBBBSSBBBO.",
+    "..OSSSO.OBBBBBBBBO.OSSO.",
+    "...OOO..OBBBBBBBBO..OOO.",
+    "........OBBBOOBBBO......",
+    "........OSSSOOSSSO......",
+    "........OOOO..OOOO......"
 )
 
-private val BaseWavingFrameA = listOf(
-    ".......SS.......",
-    "..S....OO....S..",
-    "....OOOOOOOO....",
-    "...OLLLLLLLLO...",
-    "..OLBBBBBBBBLO..",
-    "..OBVVVVVVVVBO..",
-    "..OBVSWVVWSVBO..",
-    "..OBVSSVVSSVBO..",
-    "..OBPVVVVVVPBO..",
-    "..OBBBBBBBBBBO..",
-    "...OOOOOOOOOO...",
-    ".SSOBBAAAABBO...",
-    ".O.OBBAAAABBO...",
-    "...OOBBBBBBOOO..",
-    "....OO....OO....",
-    "...OOO....OOO..."
+private val AnimeGirlMusicOverlay24 = listOf(
+    ".....RRRRRRRRRRRRRR.....",
+    "....R..............R....",
+    "...R................R...",
+    "..RR................RR..",
+    "..RR................RR..",
+    "..RR................RR..",
+    "....................K...",
+    "...................KK...",
+    "....................K..."
 )
 
-private val BaseWavingFrameB = listOf(
-    ".S.....AA.....S.",
-    ".......OO.......",
-    "....OOOOOOOO....",
-    "...OLLLLLLLLO...",
-    "..OLBBBBBBBBLO..",
-    "..OBVVVVVVVVBO..",
-    "..OBVSWVVWSVBO..",
-    "..OBVSSVVSSVBO..",
-    "..OBPVVVVVVPBO..",
-    "..OBBBBBBBBBBO..",
-    ".SOOOOOOOOOOO...",
-    ".O.OBBAAAABBO...",
-    "...OBBAAAABBOO..",
-    "....OBBBBBBO.O..",
-    "....OO....OO....",
-    "...OOO....OOO..."
-)
-
-private val WarningFrame = listOf(
-    ".......AA.......",
-    ".......OO.......",
-    "....OOOOOOOO....",
-    "...OLLLLLLLLO...",
-    "..OLBBBBBBBBLO..",
-    "..OBVVVVVVVVBO..",
-    "..OBVAAVVAAVBO..",
-    "..OBVAAVVAAVBO..",
-    "..OBRVVVVVVRBO..",
-    "..OBBBBBBBBBBO..",
-    "...OOOOOOOOOO...",
-    "...OBBAAAABBO.AA",
-    "..OOBBAAAABBO.AA",
-    "..O.OBBBBBBO..OO",
-    "....OO....OO..AA",
-    "...OOO....OOO..."
-)
-
-private val ShieldFrame = listOf(
-    ".......GG.......",
-    ".......OO.......",
-    "....OOOOOOOO....",
-    "...OLLLLLLLLO...",
-    "..OLBBBBBBBBLO..",
-    "..OBVVVVVVVVBO..",
-    "..OBVGWVVWGVBO..",
-    "..OBVGGVVGGVBO..",
-    "..OBPVVVVVVPBO..",
-    "..OBBBBBBBBBBO..",
-    "...OOOOOOOOOO...",
-    "...OBBGGGGBBO.GG",
-    "..OOBBGGGGBBOGWG",
-    "..O.OBBBBBBO.GGG",
-    "....OO....OO..G.",
-    "...OOO....OOO..."
-)
-
-private val MusicFrameA = listOf(
-    ".....AAAAAA.....",
-    "....AOOOOOOA....",
-    "...AOOOOOOOOA...",
-    "..AOLBBBBBBLLO..",
-    "..AOBVVVVVVVBO..",
-    ".AAOBVSSVVSSBO..",
-    ".AAOBVSWVVWSBO..",
-    ".AAOBPVVVVVPBO..",
-    "..AOBBBBBBBBBO..",
-    "...OOOOOOOOOO...",
-    "...OBBAAAABBO.S.",
-    "..OOBBAAAABBO.SS",
-    "..O.OBBBBBBO..S.",
-    "....OO....OO.SS.",
-    "...OOO....OOO...",
-    "................"
-)
-
-private val MusicFrameB = listOf(
-    ".....SSSSSS.....",
-    "....SOOOOOOS....",
-    "...SOOOOOOOOS...",
-    "..SOLBBBBBBLLO..",
-    "..SOBVVVVVVVBO..",
-    ".SSOBVSSVVSSBO..",
-    ".SSOBVVVVVVVBO..",
-    ".SSOBPVVVVVPBO..",
-    "..SOBBBBBBBBBO..",
-    "...OOOOOOOOOO...",
-    "...OBBSSSSBBO...",
-    "..OOBBSSSSBBO.A.",
-    "..O.OBBBBBBO..AA",
-    "....OO....OO..A.",
-    "...OOO....OOOAA.",
-    "................"
-)
+private fun paletteFor(mascot: AnimeMascotId, mood: MascotMood): Map<Char, Color> {
+    val moodRibbon = when (mood) {
+        MascotMood.WARNING -> Color(0xFFF59E0B)
+        MascotMood.SHIELD -> Color(0xFF2E8B6E)
+        else -> null
+    }
+    return when (mascot) {
+        AnimeMascotId.HINATA -> mapOf(
+            'O' to Color(0xFF2C1E18),
+            'H' to Color(0xFFD97757),
+            'h' to Color(0xFFFDE68A),
+            'd' to Color(0xFFA64B30),
+            'S' to Color(0xFFFFE5D4),
+            's' to Color(0xFFF3C6AE),
+            'E' to Color(0xFFD97706),
+            'e' to Color(0xFF451A03),
+            'W' to Color(0xFFFFFFFF),
+            'C' to Color(0xFFFB7185),
+            'R' to (moodRibbon ?: Color(0xFFFBBF24)),
+            'B' to Color(0xFFFAF0E6),
+            'b' to Color(0xFFD97757),
+            'K' to Color(0xFFF59E0B)
+        )
+        AnimeMascotId.SAKURA -> mapOf(
+            'O' to Color(0xFF2E1824),
+            'H' to Color(0xFFF472B6),
+            'h' to Color(0xFFFBCFE8),
+            'd' to Color(0xFFDB2777),
+            'S' to Color(0xFFFFE8EA),
+            's' to Color(0xFFF6C6CE),
+            'E' to Color(0xFFE11D48),
+            'e' to Color(0xFF4C0519),
+            'W' to Color(0xFFFFFFFF),
+            'C' to Color(0xFFFB7185),
+            'R' to (moodRibbon ?: Color(0xFFFB7185)),
+            'B' to Color(0xFFFFF1F2),
+            'b' to Color(0xFFE11D48),
+            'K' to Color(0xFFF472B6)
+        )
+        AnimeMascotId.SORA -> mapOf(
+            'O' to Color(0xFF111827),
+            'H' to Color(0xFF38BDF8),
+            'h' to Color(0xFFBAE6FD),
+            'd' to Color(0xFF0284C7),
+            'S' to Color(0xFFFFE4D6),
+            's' to Color(0xFFF0C4B0),
+            'E' to Color(0xFF0284C7),
+            'e' to Color(0xFF0C4A6E),
+            'W' to Color(0xFFFFFFFF),
+            'C' to Color(0xFFF472B6),
+            'R' to (moodRibbon ?: Color(0xFFA855F7)),
+            'B' to Color(0xFF1E293B),
+            'b' to Color(0xFF38BDF8),
+            'K' to Color(0xFF38BDF8)
+        )
+    }
+}
 
 @Composable
 fun AetherMascot(
     mood: MascotMood = MascotMood.WAVING,
-    size: Dp = 104.dp,
+    mascotId: AnimeMascotId = AnimeMascotId.HINATA,
+    size: Dp = 128.dp,
+    alpha: Float = 1f,
     modifier: Modifier = Modifier
 ) {
-    var frameIndex by remember { mutableIntStateOf(0) }
     var isBlinking by remember { mutableIntStateOf(0) }
+    var sparkleFrame by remember { mutableIntStateOf(0) }
 
-    LaunchedEffect(mood) {
+    LaunchedEffect(mood, mascotId) {
         while (true) {
-            delay(480L)
-            frameIndex = (frameIndex + 1) % 2
+            delay(520L)
+            sparkleFrame = (sparkleFrame + 1) % 2
             isBlinking = if ((0..7).random() == 0) 1 else 0
         }
     }
 
-    val bobTransition = rememberInfiniteTransition(label = "pixel_bob")
+    val bobTransition = rememberInfiniteTransition(label = "anime_bob")
     val bobStep by bobTransition.animateFloat(
         initialValue = 0f,
         targetValue = 1f,
         animationSpec = infiniteRepeatable(
-            animation = tween(700),
+            animation = tween(850),
             repeatMode = RepeatMode.Reverse
         ),
         label = "bobStep"
     )
 
-    val sprite = when (mood) {
-        MascotMood.WAVING -> if (frameIndex == 0) BaseWavingFrameA else BaseWavingFrameB
-        MascotMood.WARNING -> WarningFrame
-        MascotMood.SHIELD -> ShieldFrame
-        MascotMood.MUSIC -> if (frameIndex == 0) MusicFrameA else MusicFrameB
-    }
+    val palette = remember(mascotId, mood) { paletteFor(mascotId, mood) }
+    val auraColor = palette['h'] ?: Color(0xFFFDE68A)
 
-    Canvas(modifier = modifier.size(size)) {
-        // Warm sunlit aura behind the pixel mascot
+    Canvas(
+        modifier = modifier
+            .size(size)
+            .graphicsLayer { this.alpha = alpha }
+    ) {
         drawCircle(
             brush = Brush.radialGradient(
                 listOf(
-                    Color(0xFFFDE68A).copy(alpha = 0.55f),
-                    Color(0xFFFDBA74).copy(alpha = 0.22f),
+                    auraColor.copy(alpha = 0.45f),
+                    (palette['H'] ?: Color(0xFFD97757)).copy(alpha = 0.14f),
                     Color.Transparent
                 )
             ),
-            radius = this.size.minDimension * 0.54f
+            radius = this.size.minDimension * 0.52f
         )
 
-        val gridCount = 16
+        val gridCount = 24
         val cell = floor(this.size.minDimension / gridCount)
         val offsetX = floor((this.size.width - cell * gridCount) / 2f)
-        val yNudge = if (bobStep > 0.5f) -cell * 0.5f else 0f
+        val yNudge = if (bobStep > 0.5f) -cell * 0.4f else 0f
         val offsetY = floor((this.size.height - cell * gridCount) / 2f + yNudge)
 
-        // Subtle warm ground shadow
-        drawRect(
-            color = Color(0x262B211B),
-            topLeft = Offset(offsetX + cell * 3f, offsetY + cell * 15.2f),
-            size = Size(cell * 10f, cell * 0.85f)
-        )
-
-        for (y in sprite.indices) {
-            val row = sprite[y]
+        for (y in AnimeGirlSprite24.indices) {
+            val row = AnimeGirlSprite24[y]
             for (x in row.indices) {
                 var ch = row[x]
-                if (isBlinking == 1 && (y == 6 || y == 7) && (ch == 'S' || ch == 'W' || ch == 'G')) {
-                    ch = if (y == 7) 'A' else 'V'
+                if (isBlinking == 1 && (y == 8 || y == 9) && (ch == 'W' || ch == 'E' || ch == 'e')) {
+                    ch = if (y == 9) 'O' else 'S'
                 }
-                val color = PixelPalette[ch] ?: continue
+                val color = palette[ch] ?: continue
                 drawRect(
                     color = color,
                     topLeft = Offset(offsetX + x * cell, offsetY + y * cell),
-                    size = Size(cell + 0.4f, cell + 0.4f)
+                    size = Size(cell + 0.35f, cell + 0.35f)
                 )
+            }
+        }
+
+        if (mood == MascotMood.MUSIC) {
+            for (y in AnimeGirlMusicOverlay24.indices) {
+                val row = AnimeGirlMusicOverlay24[y]
+                for (x in row.indices) {
+                    val ch = row[x]
+                    val color = palette[ch] ?: continue
+                    val noteY = if (ch == 'K' && sparkleFrame == 1) y - 1 else y
+                    if (noteY >= 0) {
+                        drawRect(
+                            color = color,
+                            topLeft = Offset(offsetX + x * cell, offsetY + noteY * cell),
+                            size = Size(cell + 0.35f, cell + 0.35f)
+                        )
+                    }
+                }
             }
         }
     }

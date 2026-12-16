@@ -45,6 +45,7 @@ import androidx.compose.material.icons.rounded.ViewCarousel
 import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ElevatedCard
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -71,6 +72,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.lifecycleScope
 import com.aetherisland.app.data.datastore.SettingsDataStore
+import com.aetherisland.app.domain.model.AnimeMascotId
+import com.aetherisland.app.domain.model.AppThemeId
 import com.aetherisland.app.domain.model.LiveActivity
 import com.aetherisland.app.domain.model.SystemEventType
 import com.aetherisland.app.domain.repository.IslandRepository
@@ -98,7 +101,8 @@ class MainActivity : ComponentActivity() {
         }
 
         setContent {
-            AetherIslandTheme {
+            val islandState by IslandRepository.state.collectAsState()
+            AetherIslandTheme(themeId = islandState.config.appTheme) {
                 AetherIslandAppRoot()
             }
         }
@@ -134,9 +138,22 @@ private fun AetherIslandAppRoot() {
 @Composable
 private fun AetherIslandMainScaffold(onReplayOnboarding: () -> Unit) {
     var selectedTab by remember { mutableIntStateOf(0) }
+    val islandState by IslandRepository.state.collectAsState()
+
+    Box(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+        // Subtle pixel-art anime girl in the background
+        AetherMascot(
+            mood = MascotMood.WAVING,
+            mascotId = islandState.config.mascotId,
+            size = 260.dp,
+            alpha = 0.16f,
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .padding(end = 4.dp, bottom = 76.dp)
+        )
 
     Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
+        containerColor = androidx.compose.ui.graphics.Color.Transparent,
         bottomBar = {
             NavigationBar(
                 containerColor = MaterialTheme.colorScheme.surface,
@@ -250,6 +267,7 @@ private fun ModulesHomeScreen(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     AetherMascot(
                         mood = if (allReady) MascotMood.SHIELD else MascotMood.WARNING,
+                        mascotId = config.mascotId,
                         size = 54.dp
                     )
                     Spacer(modifier = Modifier.width(12.dp))
@@ -297,6 +315,38 @@ private fun ModulesHomeScreen(
                         modifier = Modifier.weight(1f)
                     ) {
                         Text("Test Island")
+                    }
+                }
+            }
+        }
+
+        ElevatedCard(
+            colors = CardDefaults.elevatedCardColors(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f)),
+            shape = RoundedCornerShape(22.dp)
+        ) {
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text("Theme & Companion", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleSmall)
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    AppThemeId.entries.forEach { t ->
+                        FilterChip(
+                            selected = config.appTheme == t,
+                            onClick = { scope.launch { dataStore.updateConfig { it.copy(appTheme = t) } } },
+                            label = { Text(t.displayName, maxLines = 1) },
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    AnimeMascotId.entries.forEach { m ->
+                        FilterChip(
+                            selected = config.mascotId == m,
+                            onClick = { scope.launch { dataStore.updateConfig { it.copy(mascotId = m) } } },
+                            label = { Text(m.displayName, maxLines = 1) },
+                            modifier = Modifier.weight(1f)
+                        )
                     }
                 }
             }

@@ -144,19 +144,19 @@ fun OnboardingScreen(
                             textAlign = TextAlign.Center
                         )
                         ElevatedCard(
-                            colors = CardDefaults.elevatedCardColors(containerColor = Color(0xFF2B1C08)),
+                            colors = CardDefaults.elevatedCardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
                             shape = RoundedCornerShape(22.dp)
                         ) {
                             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Icon(Icons.Rounded.WarningAmber, null, tint = Color(0xFFF59E0B))
                                     Spacer(modifier = Modifier.width(8.dp))
-                                    Text("Android 14–16 Restricted Settings", fontWeight = FontWeight.Bold, color = Color(0xFFFCD34D))
+                                    Text("Android 14–16 Restricted Settings", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSecondaryContainer)
                                 }
                                 Text(
                                     "Sideloaded APKs have Accessibility & Notification Access greyed out by default. Open App Info -> 3-dot menu -> Allow restricted settings.",
                                     fontSize = 12.sp,
-                                    color = Color(0xFFFDE68A)
+                                    color = MaterialTheme.colorScheme.onSecondaryContainer
                                 )
                                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                                     OutlinedButton(onClick = {
