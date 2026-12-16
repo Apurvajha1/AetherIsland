@@ -116,7 +116,7 @@ fun ExpandedCallContent(call: LiveActivity.ActiveCall, onClose: () -> Unit) {
             val endIntent = call.declineIntent ?: call.hangupIntent
             ActionCircle(Icons.Rounded.CallEnd, Color(0xFFEF4444)) {
                 try { endIntent?.send() } catch (_: Exception) {}
-                IslandRepository.dismissActivity(call.id)
+                IslandRepository.removeActivity(call.id)
             }
         }
     }
@@ -157,7 +157,7 @@ fun ExpandedNotificationContent(alert: LiveActivity.NotificationAlert, onClose: 
                 IconButton(
                     onClick = {
                         try { alert.markReadIntent.send() } catch (_: Exception) {}
-                        IslandRepository.dismissActivity(alert.id)
+                        IslandRepository.removeActivity(alert.id)
                     },
                     modifier = Modifier.size(28.dp)
                 ) {
@@ -200,11 +200,11 @@ fun ExpandedNotificationContent(alert: LiveActivity.NotificationAlert, onClose: 
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
                     keyboardActions = KeyboardActions(onSend = {
                         if (replyText.isNotBlank()) {
-                            IslandNotificationListener.sendDirectReply(context, replyAction, replyText.trim())
+                            IslandNotificationListener.sendDirectReply(context, alert, replyText.trim())
                             replyText = ""
                             focusManager.clearFocus()
                             IslandRepository.setInlineReplyFocused(false)
-                            IslandRepository.dismissActivity(alert.id)
+                            IslandRepository.removeActivity(alert.id)
                         }
                     }),
                     modifier = Modifier
@@ -222,11 +222,11 @@ fun ExpandedNotificationContent(alert: LiveActivity.NotificationAlert, onClose: 
                 IconButton(
                     onClick = {
                         if (replyText.isNotBlank()) {
-                            IslandNotificationListener.sendDirectReply(context, replyAction, replyText.trim())
+                            IslandNotificationListener.sendDirectReply(context, alert, replyText.trim())
                             replyText = ""
                             focusManager.clearFocus()
                             IslandRepository.setInlineReplyFocused(false)
-                            IslandRepository.dismissActivity(alert.id)
+                            IslandRepository.removeActivity(alert.id)
                         }
                     },
                     modifier = Modifier.size(28.dp)

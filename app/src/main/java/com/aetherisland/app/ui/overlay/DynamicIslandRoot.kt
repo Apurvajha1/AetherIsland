@@ -156,7 +156,7 @@ fun DynamicIslandRoot(state: IslandState) {
                             abs(dragOffsetX) > 95f -> {
                                 focusManager.clearFocus()
                                 IslandRepository.setInlineReplyFocused(false)
-                                IslandRepository.dismissActivity(primary.id)
+                                IslandRepository.removeActivity(primary.id)
                             }
                         }
                         dragOffsetX = 0f
@@ -185,7 +185,7 @@ fun DynamicIslandRoot(state: IslandState) {
             if (primary is LiveActivity.HardwarePopup) {
                 val remaining = (primary.expiresAtMs - System.currentTimeMillis()).coerceAtLeast(800L)
                 delay(remaining)
-                IslandRepository.dismissActivity(primary.id)
+                IslandRepository.removeActivity(primary.id)
             }
         }
 
