@@ -378,7 +378,7 @@ private fun ModulesHomeScreen(
                 Icon(Icons.Rounded.AutoAwesome, null, tint = MaterialTheme.colorScheme.secondary)
                 Spacer(modifier = Modifier.width(10.dp))
                 Text(
-                    text = "Created 100% with the help of AI · Zero ads · Open Source",
+                    text = "100% On-Device · Zero ads · Open Source",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

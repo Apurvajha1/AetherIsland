@@ -20,6 +20,8 @@ import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import com.aetherisland.app.domain.model.IslandMode
 import com.aetherisland.app.domain.repository.IslandRepository
 import com.aetherisland.app.service.ServiceLifecycleOwner
+import kotlinx.coroutines.delay
+import kotlin.math.roundToInt
 
 class OverlayWindowManager(
     private val context: Context,
@@ -30,6 +32,10 @@ class OverlayWindowManager(
     private var layoutParams: WindowManager.LayoutParams? = null
     private var lastFocusableState: Boolean? = null
     private var lastWatchOutsideState: Boolean? = null
+    private var lastExpandedBounds: Boolean? = null
+
+    private fun dpToPx(dp: Float): Int =
+        (dp * context.resources.displayMetrics.density).roundToInt()
 
     @SuppressLint("ClickableViewAccessibility")
     fun attach() {
@@ -41,8 +47,8 @@ class OverlayWindowManager(
             WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS
 
         val params = WindowManager.LayoutParams(
-            WindowManager.LayoutParams.WRAP_CONTENT,
-            WindowManager.LayoutParams.WRAP_CONTENT,
+            dpToPx(172f),
+            dpToPx(56f),
             WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
             baseFlags,
             PixelFormat.TRANSLUCENT
@@ -57,6 +63,7 @@ class OverlayWindowManager(
         }
 
         val composeView = ComposeView(context).apply {
+            setLayerType(View.LAYER_TYPE_HARDWARE, null)
             setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnDetachedFromWindow)
             setViewTreeLifecycleOwner(lifecycleOwner)
             setViewTreeViewModelStoreOwner(lifecycleOwner)
@@ -81,23 +88,35 @@ class OverlayWindowManager(
             setContent {
                 val islandState by IslandRepository.state.collectAsState()
                 val visible = islandState.mode != IslandMode.HIDDEN && islandState.primaryActivity != null
+                val isExpanded = islandState.mode == IslandMode.EXPANDED_CARD
 
                 LaunchedEffect(
                     visible,
+                    isExpanded,
                     islandState.isInlineReplyFocused,
-                    islandState.mode,
                     islandState.config.offsetX,
                     islandState.config.offsetY,
+                    islandState.config.compactWidthDp,
+                    islandState.config.compactHeightDp,
                     islandState.config.autoCenterCutout,
                     islandState.cutoutCenterXOffsetPx,
                     islandState.cutoutTopPx
                 ) {
                     visibility = if (visible) View.VISIBLE else View.GONE
-                    updateWindowFlags(
+
+                    if (!isExpanded && lastExpandedBounds == true) {
+                        // Wait for collapse spring animation to settle before shrinking window bounds
+                        delay(380L)
+                    }
+
+                    updateWindowLayout(
+                        isExpanded = isExpanded,
                         wantsKeyboardFocus = islandState.isInlineReplyFocused,
-                        watchOutside = islandState.mode == IslandMode.EXPANDED_CARD,
+                        watchOutside = isExpanded,
                         configOffsetX = islandState.config.offsetX,
                         configOffsetY = islandState.config.offsetY,
+                        compactWidthDp = islandState.config.compactWidthDp,
+                        compactHeightDp = islandState.config.compactHeightDp,
                         autoCenter = islandState.config.autoCenterCutout,
                         cutoutOffsetX = islandState.cutoutCenterXOffsetPx,
                         cutoutTopPx = islandState.cutoutTopPx
@@ -123,6 +142,7 @@ class OverlayWindowManager(
         layoutParams = null
         lastFocusableState = null
         lastWatchOutsideState = null
+        lastExpandedBounds = null
     }
 
     private fun updateCutoutOffset(view: View, insets: WindowInsets) {
@@ -141,11 +161,14 @@ class OverlayWindowManager(
         )
     }
 
-    private fun updateWindowFlags(
+    private fun updateWindowLayout(
+        isExpanded: Boolean,
         wantsKeyboardFocus: Boolean,
         watchOutside: Boolean,
         configOffsetX: Int,
         configOffsetY: Int,
+        compactWidthDp: Float,
+        compactHeightDp: Float,
         autoCenter: Boolean,
         cutoutOffsetX: Int,
         cutoutTopPx: Int
@@ -153,15 +176,20 @@ class OverlayWindowManager(
         val view = rootView ?: return
         val params = layoutParams ?: return
 
+        val targetWidthPx = if (isExpanded) dpToPx(384f) else dpToPx(compactWidthDp + 44f)
+        val targetHeightPx = if (isExpanded) dpToPx(248f) else dpToPx(compactHeightDp + 24f)
+
         val targetX = (if (autoCenter) cutoutOffsetX else 0) + configOffsetX
         val targetY = (if (autoCenter && cutoutTopPx > 0) cutoutTopPx else 0) + configOffsetY
 
+        val boundsChanged = params.width != targetWidthPx || params.height != targetHeightPx
         val flagsChanged = lastFocusableState != wantsKeyboardFocus ||
             lastWatchOutsideState != watchOutside
         val posChanged = params.x != targetX || params.y != targetY
 
-        if (!flagsChanged && !posChanged) return
+        if (!boundsChanged && !flagsChanged && !posChanged) return
 
+        lastExpandedBounds = isExpanded
         lastFocusableState = wantsKeyboardFocus
         lastWatchOutsideState = watchOutside
 
@@ -176,6 +204,8 @@ class OverlayWindowManager(
             flags = flags or WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH
         }
 
+        params.width = targetWidthPx
+        params.height = targetHeightPx
         params.flags = flags
         params.x = targetX
         params.y = targetY

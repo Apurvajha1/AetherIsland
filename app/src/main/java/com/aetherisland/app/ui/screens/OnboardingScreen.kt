@@ -128,7 +128,7 @@ fun OnboardingScreen(
                                 Icon(Icons.Rounded.AutoAwesome, null, tint = MaterialTheme.colorScheme.secondary)
                                 Spacer(modifier = Modifier.width(10.dp))
                                 Text(
-                                    "Created 100% with the help of AI — zero ads, zero trackers, zero internet permission.",
+                                    "100% offline & private — zero ads, zero trackers, zero internet permission.",
                                     fontSize = 12.sp
                                 )
                             }

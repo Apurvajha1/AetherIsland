@@ -8,15 +8,27 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 object SpringPhysics {
-    val PillSizeSpec: SpringSpec<Dp> = spring(
+    val ExpandWidthSpec: SpringSpec<Dp> = spring(
+        dampingRatio = 0.80f,
+        stiffness = 420f,
+        visibilityThreshold = 0.25.dp
+    )
+
+    val ExpandHeightSpec: SpringSpec<Dp> = spring(
         dampingRatio = 0.78f,
-        stiffness = 520f,
-        visibilityThreshold = 0.5.dp
+        stiffness = 380f,
+        visibilityThreshold = 0.25.dp
+    )
+
+    val CollapseSizeSpec: SpringSpec<Dp> = spring(
+        dampingRatio = 0.88f,
+        stiffness = 500f,
+        visibilityThreshold = 0.25.dp
     )
 
     val PillFloatSpec: SpringSpec<Float> = spring(
-        dampingRatio = 0.76f,
-        stiffness = 500f
+        dampingRatio = 0.68f,
+        stiffness = 520f
     )
 
     val ColorSpec: SpringSpec<Color> = spring(

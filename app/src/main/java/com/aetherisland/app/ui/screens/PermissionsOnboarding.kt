@@ -231,7 +231,7 @@ fun PermissionsOnboardingScreen() {
                 Icon(Icons.Rounded.AutoAwesome, null, tint = MaterialTheme.colorScheme.secondary)
                 Spacer(modifier = Modifier.width(10.dp))
                 Text(
-                    "Open-source & experimental. This project was created 100% with the help of AI.",
+                    "Open-source & experimental. All notification and overlay processing stays strictly on-device.",
                     fontSize = 12.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
