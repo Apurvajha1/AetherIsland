@@ -8,36 +8,36 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 /**
- * Tuned Apple-like fluid spring specs:
- * subtle organic overshoot on expand, crisp zero-jitter settle on collapse.
+ * Silky iOS 18-inspired fluid springs:
+ * velvety organic expand with gentle cushion, crisp zero-jitter settle on collapse.
  */
 object SpringPhysics {
     val ExpandWidthSpec: SpringSpec<Dp> = spring(
-        dampingRatio = 0.78f,
-        stiffness = 380f,
-        visibilityThreshold = 0.25.dp
+        dampingRatio = 0.80f,
+        stiffness = 310f,
+        visibilityThreshold = 0.2.dp
     )
 
     val ExpandHeightSpec: SpringSpec<Dp> = spring(
-        dampingRatio = 0.78f,
-        stiffness = 360f,
-        visibilityThreshold = 0.25.dp
+        dampingRatio = 0.80f,
+        stiffness = 290f,
+        visibilityThreshold = 0.2.dp
     )
 
     val CollapseSizeSpec: SpringSpec<Dp> = spring(
-        dampingRatio = 0.90f,
-        stiffness = 460f,
-        visibilityThreshold = 0.25.dp
+        dampingRatio = 0.88f,
+        stiffness = 380f,
+        visibilityThreshold = 0.2.dp
     )
 
     val PillFloatSpec: SpringSpec<Float> = spring(
-        dampingRatio = 0.72f,
-        stiffness = 480f
+        dampingRatio = 0.78f,
+        stiffness = 420f
     )
 
     val ScrubberThicknessSpec: SpringSpec<Dp> = spring(
-        dampingRatio = 0.70f,
-        stiffness = 520f
+        dampingRatio = 0.72f,
+        stiffness = 480f
     )
 
     val ColorSpec: SpringSpec<Color> = spring(
@@ -46,7 +46,7 @@ object SpringPhysics {
     )
 
     val RingerShakeSpec: SpringSpec<Float> = spring(
-        dampingRatio = 0.24f,
+        dampingRatio = 0.26f,
         stiffness = Spring.StiffnessHigh
     )
 }

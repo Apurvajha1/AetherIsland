@@ -4,6 +4,7 @@ import android.content.res.Configuration
 import android.os.SystemClock
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -18,15 +19,12 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -49,9 +47,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.TextStyle
@@ -70,7 +70,7 @@ internal val TabularStyle = TextStyle(fontFeatureSettings = "tnum")
 
 // Pure OLED Apple Dynamic Island pitch black + hairline graphite rim
 private val AppleIslandBlack = Color(0xFF000000)
-private val AppleIslandRim = Color(0xFF202227)
+private val AppleIslandRim = Color(0xFF22242A)
 
 @Composable
 fun DynamicIslandRoot(
@@ -86,6 +86,7 @@ fun DynamicIslandRoot(
     val context = LocalContext.current
     val view = LocalView.current
     val configuration = LocalConfiguration.current
+    val density = LocalDensity.current
 
     if (config.autoHideLandscape && configuration.orientation == Configuration.ORIENTATION_LANDSCAPE) {
         return
@@ -110,21 +111,19 @@ fun DynamicIslandRoot(
         config.compactWidthDp
     }
 
+    val compactH = config.compactHeightDp.coerceAtLeast(34f).dp
     val expandedWidth = (screenW - 20f).coerceIn(316f, 408f).dp
-    // Generous height so the 64.dp art + scrubber + 48.dp transport bar never clip on 360x804dp phones
     val expandedMediaHeight = (screenH * 0.24f).coerceIn(194f, 214f).dp
 
     val targetWidth = if (isExpanded) expandedWidth else safeCompactWidth.dp
     val targetHeight = when {
-        !isExpanded -> config.compactHeightDp.coerceAtLeast(34f).dp
+        !isExpanded -> compactH
         primary is LiveActivity.MediaPlayback -> expandedMediaHeight
         primary is LiveActivity.NotificationAlert -> if (primary.directReply != null) 196.dp else 144.dp
         primary is LiveActivity.ActiveCall -> 150.dp
         else -> 136.dp
     }
     val targetRadius = if (isExpanded) 38.dp else config.cornerRadiusDp.dp
-    val targetPaddingH = if (isExpanded) 18.dp else 9.dp
-    val targetPaddingV = if (isExpanded) 14.dp else 0.dp
 
     val widthSpec = if (isExpanded) SpringPhysics.ExpandWidthSpec else SpringPhysics.CollapseSizeSpec
     val heightSpec = if (isExpanded) SpringPhysics.ExpandHeightSpec else SpringPhysics.CollapseSizeSpec
@@ -132,11 +131,21 @@ fun DynamicIslandRoot(
     val animWidth by animateDpAsState(targetValue = targetWidth, animationSpec = widthSpec, label = "w")
     val animHeight by animateDpAsState(targetValue = targetHeight, animationSpec = heightSpec, label = "h")
     val animRadius by animateDpAsState(targetValue = targetRadius, animationSpec = widthSpec, label = "r")
-    val animPaddingH by animateDpAsState(targetValue = targetPaddingH, animationSpec = widthSpec, label = "ph")
-    val animPaddingV by animateDpAsState(targetValue = targetPaddingV, animationSpec = heightSpec, label = "pv")
 
-    // When the WindowManager canvas is MATCH_PARENT (x=0), smoothly shift the compact pill to match
-    // the exact cutout offset so there is zero horizontal jump at either end of the morph.
+    // Subtle activity-tinted OLED rim when expanded
+    val activityAccent = when (primary) {
+        is LiveActivity.MediaPlayback -> Color(primary.dominantColor)
+        is LiveActivity.ActiveCall -> Color(0xFF30D158)
+        is LiveActivity.TimerChronometer -> Color(0xFFFF9F0A)
+        is LiveActivity.Navigation -> Color(0xFF0A84FF)
+        is LiveActivity.ProgressTask -> Color(0xFF0A84FF)
+        is LiveActivity.HardwarePopup -> Color(primary.accentColor)
+        is LiveActivity.NotificationAlert -> Color(primary.accentColor)
+    }
+    val targetRimColor = if (isExpanded) lerp(AppleIslandRim, activityAccent, 0.24f) else AppleIslandRim
+    val rimColor by animateColorAsState(targetRimColor, animationSpec = tween(320), label = "rim")
+
+    // Keep the compact pill anchored to the exact cutout pixel while windowIsWide is true
     val compactShiftPx = if (windowIsWide && !isExpanded) {
         (if (config.autoCenterCutout) state.cutoutCenterXOffsetPx else 0) + config.offsetX
     } else {
@@ -258,15 +267,19 @@ fun DynamicIslandRoot(
         }
     }
 
+    // Outer Box keeps the MAIN PILL mathematically anchored at TopCenter.
+    // The satellite circle floats independently to the right so it NEVER shifts the main pill!
     Box(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 2.dp),
         contentAlignment = Alignment.TopCenter
     ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.Center,
+        val pillShape = RoundedCornerShape(animRadius)
+
+        // MAIN PILL (pure OLED black + hairline tinted rim)
+        Box(
             modifier = Modifier
-                .padding(top = 2.dp)
                 .offset { IntOffset((smoothDragX + animShiftX).roundToInt(), smoothDragY.roundToInt()) }
                 .graphicsLayer {
                     scaleX = pressScale
@@ -275,36 +288,33 @@ fun DynamicIslandRoot(
                 }
                 .then(stableTapModifier)
                 .then(stableDragModifier)
+                .size(animWidth, animHeight)
+                .clip(pillShape)
+                .background(AppleIslandBlack)
+                .border(
+                    width = 0.75.dp,
+                    color = rimColor,
+                    shape = pillShape
+                ),
+            contentAlignment = Alignment.Center
         ) {
-            val pillShape = RoundedCornerShape(animRadius)
-
-            // True pitch-black OLED Apple Dynamic Island with subtle hairline graphite rim
-            Box(
-                modifier = Modifier
-                    .size(animWidth, animHeight)
-                    .clip(pillShape)
-                    .background(AppleIslandBlack)
-                    .border(
-                        width = 0.75.dp,
-                        color = AppleIslandRim,
-                        shape = pillShape
-                    )
-                    .padding(
-                        horizontal = animPaddingH,
-                        vertical = animPaddingV
-                    ),
-                contentAlignment = Alignment.Center
-            ) {
-                AnimatedContent(
-                    targetState = isExpanded,
-                    transitionSpec = {
-                        fadeIn(tween(150, delayMillis = 45, easing = FastOutSlowInEasing)) togetherWith
-                            fadeOut(tween(65, easing = FastOutSlowInEasing))
-                    },
-                    contentAlignment = Alignment.Center,
-                    label = "island_expand_state"
-                ) { expanded ->
-                    if (expanded) {
+            AnimatedContent(
+                targetState = isExpanded,
+                transitionSpec = {
+                    (fadeIn(tween(180, delayMillis = 40, easing = FastOutSlowInEasing)) +
+                        scaleIn(initialScale = 0.94f, animationSpec = tween(200, delayMillis = 40, easing = FastOutSlowInEasing))) togetherWith
+                        fadeOut(tween(55, easing = FastOutSlowInEasing))
+                },
+                contentAlignment = Alignment.Center,
+                label = "island_expand_state"
+            ) { expanded ->
+                if (expanded) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(horizontal = 18.dp, vertical = 14.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
                         ExpandedActivityHost(
                             activity = primary,
                             animationsFrozen = state.animationsFrozen,
@@ -320,7 +330,14 @@ fun DynamicIslandRoot(
                                 IslandRepository.setExpanded(false)
                             }
                         )
-                    } else {
+                    }
+                } else {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(horizontal = 11.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
                         CompactPillContent(
                             activity = primary,
                             cutoutGapDp = config.cutoutGapDp.dp,
@@ -329,28 +346,31 @@ fun DynamicIslandRoot(
                     }
                 }
             }
+        }
 
-            // Detached pure-black Apple satellite bubble for dual live activities
-            AnimatedVisibility(
-                visible = isSplit && !isExpanded && state.secondaryActivity != null,
-                enter = fadeIn(tween(180)) + scaleIn(initialScale = 0.4f),
-                exit = fadeOut(tween(120)) + scaleOut(targetScale = 0.4f)
-            ) {
-                val sec = state.secondaryActivity
-                if (sec != null) {
-                    Row {
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Box(
-                            modifier = Modifier
-                                .size(config.compactHeightDp.coerceAtLeast(34f).dp)
-                                .clip(CircleShape)
-                                .background(AppleIslandBlack)
-                                .border(0.75.dp, AppleIslandRim, CircleShape),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            SatelliteMiniIcon(sec, state.animationsFrozen)
-                        }
-                    }
+        // Detached satellite circle anchored strictly to the RIGHT of the centered main pill
+        val satelliteOffsetPx = with(density) {
+            ((animWidth / 2f) + 6.dp + (compactH / 2f)).toPx()
+        }
+        AnimatedVisibility(
+            visible = isSplit && !isExpanded && state.secondaryActivity != null,
+            enter = fadeIn(tween(200)) + scaleIn(initialScale = 0.35f),
+            exit = fadeOut(tween(120)) + scaleOut(targetScale = 0.35f),
+            modifier = Modifier.offset {
+                IntOffset((satelliteOffsetPx + smoothDragX + animShiftX).roundToInt(), smoothDragY.roundToInt())
+            }
+        ) {
+            val sec = state.secondaryActivity
+            if (sec != null) {
+                Box(
+                    modifier = Modifier
+                        .size(compactH)
+                        .clip(CircleShape)
+                        .background(AppleIslandBlack)
+                        .border(0.75.dp, AppleIslandRim, CircleShape),
+                    contentAlignment = Alignment.Center
+                ) {
+                    SatelliteMiniIcon(sec, state.animationsFrozen)
                 }
             }
         }

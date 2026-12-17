@@ -15,6 +15,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.platform.ComposeView
@@ -32,11 +33,10 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /**
- * Manages the TYPE_ACCESSIBILITY_OVERLAY window using a two-phase expansion gate:
- * - On EXPAND: resizes WindowManager to a stationary MATCH_PARENT canvas BEFORE starting the
- *   Compose expand spring (waits 2 frames for SurfaceFlinger commit). Zero jump or ghost frame.
- * - On COLLAPSE: runs the entire Compose collapse spring inside the stationary canvas FIRST,
- *   then shrinks WindowManager back to compact so touches pass through outside the pill.
+ * Manages the TYPE_ACCESSIBILITY_OVERLAY window using a rock-solid two-phase gate:
+ * - Separate LaunchedEffect(visible, targetExpanded) so unrelated state ticks (music progress,
+ *   isSplit, config changes) can NEVER cancel the collapse delay or snap the window mid-animation.
+ * - Uses Gravity.TOP | Gravity.START + MATCH_PARENT while wide so Compose TopCenter is exact.
  */
 class OverlayWindowManager(
     private val context: Context,
@@ -70,8 +70,8 @@ class OverlayWindowManager(
             WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS
 
         val params = WindowManager.LayoutParams(
-            dpToPx(152f),
-            dpToPx(44f),
+            dpToPx(160f),
+            dpToPx(46f),
             WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
             baseFlags,
             PixelFormat.TRANSLUCENT
@@ -96,7 +96,7 @@ class OverlayWindowManager(
             setOnTouchListener { _, event ->
                 if (event.action == MotionEvent.ACTION_OUTSIDE) {
                     val elapsedSinceExpand = SystemClock.elapsedRealtime() - lastExpandTimestampMs
-                    if (elapsedSinceExpand > 380L && IslandRepository.state.value.mode == IslandMode.EXPANDED_CARD) {
+                    if (elapsedSinceExpand > 400L && IslandRepository.state.value.mode == IslandMode.EXPANDED_CARD) {
                         IslandRepository.setExpanded(false)
                     }
                     true
@@ -106,9 +106,7 @@ class OverlayWindowManager(
             }
 
             setOnApplyWindowInsetsListener { _, insets ->
-                if (!cutoutMeasured) {
-                    measureCutoutOnce(insets)
-                }
+                measureCutoutIfNeeded(insets)
                 insets
             }
 
@@ -118,7 +116,6 @@ class OverlayWindowManager(
                 val targetExpanded = islandState.mode == IslandMode.EXPANDED_CARD
                 val isSplit = islandState.mode == IslandMode.SPLIT_DUAL_PILL && islandState.secondaryActivity != null
 
-                // Visual state lags behind window resize on expand, leads before window shrink on collapse
                 var visualExpanded by remember { mutableStateOf(false) }
                 var windowIsWide by remember { mutableStateOf(false) }
 
@@ -128,18 +125,13 @@ class OverlayWindowManager(
                     islandState.config.compactWidthDp
                 }
 
-                LaunchedEffect(
-                    visible,
-                    targetExpanded,
-                    isSplit,
-                    islandState.isInlineReplyFocused,
-                    islandState.config.offsetX,
-                    islandState.config.offsetY,
-                    safeWidth,
-                    islandState.config.compactHeightDp,
-                    islandState.config.autoCenterCutout,
-                    islandState.cutoutCenterXOffsetPx
-                ) {
+                // Always keep fresh snapshot so the transition effect never gets cancelled by ticks
+                val latestState by rememberUpdatedState(islandState)
+                val latestSplit by rememberUpdatedState(isSplit)
+                val latestSafeWidth by rememberUpdatedState(safeWidth)
+
+                // Transition gate: keyed ONLY on visible & targetExpanded!
+                LaunchedEffect(visible, targetExpanded) {
                     val targetVis = if (visible) View.VISIBLE else View.GONE
                     if (visibility != targetVis) {
                         visibility = targetVis
@@ -154,61 +146,77 @@ class OverlayWindowManager(
                     if (targetExpanded) {
                         lastExpandTimestampMs = SystemClock.elapsedRealtime()
                         if (!windowIsWide) {
-                            // Phase 1: enlarge WindowManager to static MATCH_PARENT canvas first
                             windowIsWide = true
+                            val st = latestState
                             updateWindowLayout(
                                 wideCanvas = true,
-                                isSplit = isSplit,
-                                wantsKeyboardFocus = islandState.isInlineReplyFocused,
+                                isSplit = latestSplit,
+                                wantsKeyboardFocus = st.isInlineReplyFocused,
                                 watchOutside = true,
-                                configOffsetX = islandState.config.offsetX,
-                                configOffsetY = islandState.config.offsetY,
-                                compactWidthDp = safeWidth,
-                                compactHeightDp = islandState.config.compactHeightDp,
-                                autoCenter = islandState.config.autoCenterCutout,
-                                cutoutOffsetX = islandState.cutoutCenterXOffsetPx
+                                configOffsetX = st.config.offsetX,
+                                configOffsetY = st.config.offsetY,
+                                compactWidthDp = latestSafeWidth,
+                                compactHeightDp = st.config.compactHeightDp,
+                                autoCenter = st.config.autoCenterCutout,
+                                cutoutOffsetX = st.cutoutCenterXOffsetPx
                             )
-                            // Wait 2 rendered frames for SurfaceFlinger to commit the wide buffer
+                            // Wait 2 frames for SurfaceFlinger to lock the stationary MATCH_PARENT buffer
                             withFrameNanos { }
                             withFrameNanos { }
-                        } else {
-                            // Already wide — just sync keyboard focus flag if needed
-                            updateWindowLayout(
-                                wideCanvas = true,
-                                isSplit = isSplit,
-                                wantsKeyboardFocus = islandState.isInlineReplyFocused,
-                                watchOutside = true,
-                                configOffsetX = islandState.config.offsetX,
-                                configOffsetY = islandState.config.offsetY,
-                                compactWidthDp = safeWidth,
-                                compactHeightDp = islandState.config.compactHeightDp,
-                                autoCenter = islandState.config.autoCenterCutout,
-                                cutoutOffsetX = islandState.cutoutCenterXOffsetPx
-                            )
                         }
-                        // Phase 2: now trigger the Compose spring inside the stationary canvas
                         visualExpanded = true
                     } else {
-                        // Phase 1: collapse inside the stationary wide canvas first
+                        // Phase 1: complete the entire collapse spring inside the stationary wide canvas
                         visualExpanded = false
                         if (windowIsWide) {
-                            delay(480L)
+                            delay(540L)
                             windowIsWide = false
                         }
-                        // Phase 2: shrink WindowManager back to compact for touch pass-through
+                        val st = latestState
                         updateWindowLayout(
                             wideCanvas = false,
-                            isSplit = isSplit,
+                            isSplit = latestSplit,
                             wantsKeyboardFocus = false,
                             watchOutside = false,
-                            configOffsetX = islandState.config.offsetX,
-                            configOffsetY = islandState.config.offsetY,
-                            compactWidthDp = safeWidth,
-                            compactHeightDp = islandState.config.compactHeightDp,
-                            autoCenter = islandState.config.autoCenterCutout,
-                            cutoutOffsetX = islandState.cutoutCenterXOffsetPx
+                            configOffsetX = st.config.offsetX,
+                            configOffsetY = st.config.offsetY,
+                            compactWidthDp = latestSafeWidth,
+                            compactHeightDp = st.config.compactHeightDp,
+                            autoCenter = st.config.autoCenterCutout,
+                            cutoutOffsetX = st.cutoutCenterXOffsetPx
                         )
                     }
+                }
+
+                // Separate layout sync for calibration sliders, split mode, and inline reply focus
+                LaunchedEffect(
+                    visible,
+                    windowIsWide,
+                    isSplit,
+                    islandState.isInlineReplyFocused,
+                    islandState.config.offsetX,
+                    islandState.config.offsetY,
+                    safeWidth,
+                    islandState.config.compactHeightDp,
+                    islandState.config.autoCenterCutout,
+                    islandState.cutoutCenterXOffsetPx
+                ) {
+                    if (!visible) return@LaunchedEffect
+                    // Never shrink prematurely while the collapse animation is still running
+                    if (!targetExpanded && windowIsWide) return@LaunchedEffect
+
+                    updateWindowLayout(
+                        wideCanvas = windowIsWide,
+                        isSplit = isSplit,
+                        wantsKeyboardFocus = islandState.isInlineReplyFocused && windowIsWide,
+                        watchOutside = windowIsWide,
+                        configOffsetX = islandState.config.offsetX,
+                        configOffsetY = islandState.config.offsetY,
+                        compactWidthDp = safeWidth,
+                        compactHeightDp = islandState.config.compactHeightDp,
+                        autoCenter = islandState.config.autoCenterCutout,
+                        cutoutOffsetX = islandState.cutoutCenterXOffsetPx
+                    )
                 }
 
                 AetherIslandTheme(themeId = islandState.config.appTheme) {
@@ -242,7 +250,8 @@ class OverlayWindowManager(
         cutoutMeasured = false
     }
 
-    private fun measureCutoutOnce(insets: WindowInsets) {
+    private fun measureCutoutIfNeeded(insets: WindowInsets) {
+        if (cutoutMeasured) return
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) {
             cutoutMeasured = true
             return
@@ -260,8 +269,8 @@ class OverlayWindowManager(
         val clampedDeltaX = if (abs(deltaFromScreenCenter) <= 6) 0 else deltaFromScreenCenter
         val cutoutWidthDp = primaryRect.width() / metrics.density
 
-        val safeBarrierWidthDp = (screenW * 0.44f)
-            .coerceIn((cutoutWidthDp + 76f).coerceAtMost(164f), 164f)
+        val safeBarrierWidthDp = (screenW * 0.46f)
+            .coerceIn((cutoutWidthDp + 80f).coerceAtMost(176f), 176f)
 
         cutoutMeasured = true
         IslandRepository.updateCutoutGeometry(
@@ -290,11 +299,18 @@ class OverlayWindowManager(
             if (!view.isAttachedToWindow) return
 
             val screenH = screenHeightDp()
-            val expandedCanvasH = (screenH * 0.29f).coerceIn(224f, 268f)
+            val expandedCanvasH = (screenH * 0.30f).coerceIn(228f, 272f)
 
-            val compactWindowW = if (isSplit) compactWidthDp + compactHeightDp + 16f else compactWidthDp + 12f
+            // Reserve symmetrical space for the detached satellite bubble on the right without
+            // shifting the centered main pill when compact.
+            val compactWindowW = if (isSplit) {
+                compactWidthDp + (compactHeightDp * 2f) + 28f
+            } else {
+                compactWidthDp + 16f
+            }
             val targetWidthPx = if (wideCanvas) WindowManager.LayoutParams.MATCH_PARENT else dpToPx(compactWindowW)
-            val targetHeightPx = if (wideCanvas) dpToPx(expandedCanvasH) else dpToPx(compactHeightDp + 10f)
+            val targetHeightPx = if (wideCanvas) dpToPx(expandedCanvasH) else dpToPx(compactHeightDp + 12f)
+            val targetGravity = if (wideCanvas) (Gravity.TOP or Gravity.START) else (Gravity.TOP or Gravity.CENTER_HORIZONTAL)
 
             val targetX = if (wideCanvas) 0 else (if (autoCenter) cutoutOffsetX else 0) + configOffsetX
             val targetY = configOffsetY.coerceAtLeast(10)
@@ -302,7 +318,7 @@ class OverlayWindowManager(
             val boundsChanged = params.width != targetWidthPx || params.height != targetHeightPx
             val flagsChanged = lastFocusableState != wantsKeyboardFocus ||
                 lastWatchOutsideState != watchOutside
-            val posChanged = params.x != targetX || params.y != targetY
+            val posChanged = params.x != targetX || params.y != targetY || params.gravity != targetGravity
             val wideChanged = lastWideCanvas != wideCanvas
 
             if (!boundsChanged && !flagsChanged && !posChanged && !wideChanged) return
@@ -322,6 +338,7 @@ class OverlayWindowManager(
                 flags = flags or WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH
             }
 
+            params.gravity = targetGravity
             params.width = targetWidthPx
             params.height = targetHeightPx
             params.flags = flags

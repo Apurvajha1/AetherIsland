@@ -254,29 +254,24 @@ fun CompactPillContent(
             }
 
             is LiveActivity.NotificationAlert -> {
-                Box(
-                    modifier = Modifier.weight(1f),
-                    contentAlignment = Alignment.CenterStart
-                ) {
-                    val iconBmp = activity.appIcon
-                    if (iconBmp != null) {
-                        Image(
-                            bitmap = iconBmp.asImageBitmap(),
-                            contentDescription = null,
-                            modifier = Modifier
-                                .size(19.dp)
-                                .clip(CircleShape)
-                        )
-                    } else {
-                        Icon(
-                            imageVector = Icons.Rounded.Notifications,
-                            contentDescription = null,
-                            tint = Color(activity.accentColor),
-                            modifier = Modifier.size(14.dp)
-                        )
-                    }
+                val iconBmp = activity.appIcon
+                if (iconBmp != null) {
+                    Image(
+                        bitmap = iconBmp.asImageBitmap(),
+                        contentDescription = null,
+                        modifier = Modifier
+                            .size(19.dp)
+                            .clip(CircleShape)
+                    )
+                } else {
+                    Icon(
+                        imageVector = Icons.Rounded.Notifications,
+                        contentDescription = null,
+                        tint = Color(activity.accentColor),
+                        modifier = Modifier.size(14.dp)
+                    )
                 }
-                Spacer(modifier = Modifier.width(cutoutGapDp))
+                Spacer(modifier = Modifier.width(7.dp))
                 Box(
                     modifier = Modifier.weight(1f),
                     contentAlignment = Alignment.CenterEnd
@@ -287,6 +282,7 @@ fun CompactPillContent(
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Medium,
                         maxLines = 1,
+                        softWrap = false,
                         overflow = TextOverflow.Ellipsis
                     )
                 }
