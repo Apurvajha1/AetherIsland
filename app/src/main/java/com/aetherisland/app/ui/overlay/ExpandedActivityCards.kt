@@ -91,7 +91,7 @@ fun ExpandedCallContent(call: LiveActivity.ActiveCall, onClose: () -> Unit) {
                 Text(call.callerName, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(call.statusText, color = Color(0xFF86EFAC), fontSize = 12.sp, maxLines = 1)
             }
-            GlassIconButton(Icons.Rounded.Close, "Collapse", onClose)
+            GlassIconButton(Icons.Rounded.Close, "Collapse", onClick = onClose)
         }
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -405,8 +405,8 @@ fun ExpandedHardwareContent(popup: LiveActivity.HardwarePopup, onClose: () -> Un
 private fun GlassIconButton(
     icon: ImageVector,
     contentDescription: String,
-    onClick: () -> Unit,
-    tint: Color = Color.White.copy(alpha = 0.82f)
+    tint: Color = Color.White.copy(alpha = 0.82f),
+    onClick: () -> Unit
 ) {
     Box(
         modifier = Modifier
