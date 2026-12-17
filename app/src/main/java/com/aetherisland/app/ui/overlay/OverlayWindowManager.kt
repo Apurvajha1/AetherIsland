@@ -245,8 +245,8 @@ class OverlayWindowManager(
             val targetWidthPx = if (isExpanded) dpToPx(expandedW) else dpToPx(compactWindowW)
             val targetHeightPx = if (isExpanded) dpToPx(expandedH) else dpToPx(compactHeightDp + 10f)
 
-            val targetX = (if (autoCenter) cutoutOffsetX else 0) + configOffsetX
-            val targetY = configOffsetY.coerceAtLeast(8)
+            val targetX = if (isExpanded) 0 else (if (autoCenter) cutoutOffsetX else 0) + configOffsetX
+            val targetY = configOffsetY.coerceAtLeast(10)
 
             val boundsChanged = params.width != targetWidthPx || params.height != targetHeightPx
             val flagsChanged = lastFocusableState != wantsKeyboardFocus ||

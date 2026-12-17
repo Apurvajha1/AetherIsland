@@ -119,7 +119,7 @@ fun DynamicIslandRoot(state: IslandState) {
     }
     val targetRadius = if (isExpanded) 38.dp else config.cornerRadiusDp.dp
     val targetPaddingH = if (isExpanded) 18.dp else 11.dp
-    val targetPaddingV = if (isExpanded) 14.dp else 3.dp
+    val targetPaddingV = if (isExpanded) 14.dp else 0.dp
 
     val widthSpec = if (isExpanded) SpringPhysics.ExpandWidthSpec else SpringPhysics.CollapseSizeSpec
     val heightSpec = if (isExpanded) SpringPhysics.ExpandHeightSpec else SpringPhysics.CollapseSizeSpec
@@ -282,7 +282,7 @@ fun DynamicIslandRoot(state: IslandState) {
                     transitionSpec = {
                         (fadeIn(tween(140, delayMillis = 25, easing = FastOutSlowInEasing)) +
                             scaleIn(initialScale = 0.96f, animationSpec = tween(160, delayMillis = 25, easing = FastOutSlowInEasing))) togetherWith
-                            fadeOut(tween(65, easing = FastOutSlowInEasing))
+                            fadeOut(tween(38, easing = FastOutSlowInEasing))
                     },
                     label = "island_expand_state"
                 ) { expanded ->

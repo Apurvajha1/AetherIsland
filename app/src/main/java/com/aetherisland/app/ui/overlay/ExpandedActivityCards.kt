@@ -68,6 +68,7 @@ import com.aetherisland.app.domain.model.LiveActivity
 import com.aetherisland.app.domain.model.NavigationDirection
 import com.aetherisland.app.domain.repository.IslandRepository
 import com.aetherisland.app.service.IslandNotificationListener
+import com.aetherisland.app.ui.components.AppLaunchHelper
 
 @Composable
 fun ExpandedCallContent(call: LiveActivity.ActiveCall, onClose: () -> Unit) {
@@ -175,13 +176,11 @@ fun ExpandedNotificationContent(alert: LiveActivity.NotificationAlert, onClose: 
                 }
                 Spacer(modifier = Modifier.width(6.dp))
             }
-            if (alert.contentIntent != null) {
-                TonalIconButton(Icons.AutoMirrored.Rounded.OpenInNew, "Open") {
-                    try { alert.contentIntent.send() } catch (_: Exception) {}
-                    onClose()
-                }
-                Spacer(modifier = Modifier.width(6.dp))
+            TonalIconButton(Icons.AutoMirrored.Rounded.OpenInNew, "Open") {
+                AppLaunchHelper.open(context, alert.contentIntent, alert.packageName)
+                onClose()
             }
+            Spacer(modifier = Modifier.width(6.dp))
             TonalIconButton(Icons.Rounded.Close, "Collapse", onClick = onClose)
         }
 
@@ -307,6 +306,7 @@ fun ExpandedNavigationContent(nav: LiveActivity.Navigation, onClose: () -> Unit)
 
 @Composable
 fun ExpandedTimerContent(timer: LiveActivity.TimerChronometer, onClose: () -> Unit) {
+    val context = LocalContext.current
     Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.SpaceEvenly) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
             Box(
@@ -340,7 +340,7 @@ fun ExpandedTimerContent(timer: LiveActivity.TimerChronometer, onClose: () -> Un
                     .clip(RoundedCornerShape(12.dp))
                     .background(Color(0xFFF59E0B).copy(alpha = 0.16f))
                     .clickable {
-                        try { timer.contentIntent?.send() } catch (_: Exception) {}
+                        AppLaunchHelper.open(context, timer.contentIntent, timer.packageName)
                         onClose()
                     }
                     .padding(horizontal = 12.dp, vertical = 6.dp)

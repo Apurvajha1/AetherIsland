@@ -334,7 +334,7 @@ private fun ModulesHomeScreen(
                                 LiveActivity.HardwarePopup(
                                     id = "demo_test",
                                     eventType = SystemEventType.CHARGING_CONNECTED,
-                                    title = "AetherIsland v2.0",
+                                    title = "AetherIsland",
                                     subtitle = "Material You · 120Hz",
                                     batteryPercent = 100,
                                     expiresAtMs = System.currentTimeMillis() + 3500L
@@ -513,7 +513,7 @@ private fun ModulesHomeScreen(
                 Icon(Icons.Rounded.AutoAwesome, null, tint = MaterialTheme.colorScheme.secondary)
                 Spacer(modifier = Modifier.width(10.dp))
                 Text(
-                    text = "v2.0.0 (Build 5) · 100% On-Device · Zero ads",
+                    text = "v1.0.0 · 100% On-Device · Zero ads",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

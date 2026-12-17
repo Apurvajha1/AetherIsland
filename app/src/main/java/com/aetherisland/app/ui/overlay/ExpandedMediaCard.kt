@@ -35,7 +35,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
-import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.MusicNote
@@ -71,17 +70,15 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.aetherisland.app.domain.model.LiveActivity
 import com.aetherisland.app.service.MediaSessionTracker
+import com.aetherisland.app.ui.components.AppLaunchHelper
 import com.aetherisland.app.ui.components.HapticHelper
 import kotlinx.coroutines.delay
 
 /**
- * Full Apple Dynamic Island Music Live Activity redesign:
- * - Pitch-black OLED canvas (inherited from DynamicIslandRoot)
- * - Rounded-square album art (58.dp, 14.dp radius) with subtle RenderEffect ambient glow
- * - Crisp white title + muted gray artist / accent lyric ticker
- * - Live tinted waveform visualizer on the top-right
- * - Ultra-sleek capsule scrubber that expands from 5.dp to 9.dp on drag with MM:SS / -MM:SS
- * - Spacious balanced bottom transport row: Heart · Prev · Play/Pause · Next · Open App
+ * Refined iOS 18-inspired Dynamic Island Music Live Activity:
+ * - Clean spacious header: 64.dp rounded art, title/artist, live waveform only (no cluttered X)
+ * - Tinted expanding capsule scrubber with MM:SS / -MM:SS timestamps
+ * - Balanced bottom transport bar with reliable AppLaunchHelper redirect
  */
 @Composable
 fun ExpandedMediaCard(
@@ -134,17 +131,17 @@ fun ExpandedMediaCard(
 
     val glowTransition = rememberInfiniteTransition(label = "apple_art_glow")
     val glowAlpha by glowTransition.animateFloat(
-        initialValue = 0.35f,
-        targetValue = if (media.isPlaying && !animationsFrozen) 0.65f else 0.35f,
+        initialValue = 0.30f,
+        targetValue = if (media.isPlaying && !animationsFrozen) 0.58f else 0.30f,
         animationSpec = infiniteRepeatable(
-            animation = tween(2200, easing = FastOutSlowInEasing),
+            animation = tween(2400, easing = FastOutSlowInEasing),
             repeatMode = RepeatMode.Reverse
         ),
         label = "glowAlpha"
     )
 
     val artScale by animateFloatAsState(
-        targetValue = if (media.isPlaying) 1.0f else 0.88f,
+        targetValue = if (media.isPlaying) 1.0f else 0.90f,
         animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMediumLow),
         label = "artScale"
     )
@@ -164,32 +161,33 @@ fun ExpandedMediaCard(
         label = "scrubberHeight"
     )
 
-    val artShape = remember { RoundedCornerShape(14.dp) }
+    val artShape = remember { RoundedCornerShape(16.dp) }
 
     Column(
         modifier = Modifier.fillMaxSize(),
         verticalArrangement = Arrangement.SpaceBetween
     ) {
-        // TOP ROW: Album art · Title + Artist/Lyric · Live Waveform + Close
+        // TOP ROW: 64.dp art · Title + Artist/Lyric · Live Waveform
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Box(
                 modifier = Modifier
-                    .size(58.dp)
+                    .size(64.dp)
                     .clickable {
                         HapticHelper.click(context, hapticsEnabled, view)
-                        try { media.contentIntent?.send() } catch (_: Exception) {}
+                        AppLaunchHelper.open(context, media.contentIntent, media.packageName)
+                        onClose()
                     },
                 contentAlignment = Alignment.Center
             ) {
                 if (blurEnabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                     Box(
                         modifier = Modifier
-                            .size(54.dp)
+                            .size(58.dp)
                             .graphicsLayer { alpha = glowAlpha }
-                            .blur(16.dp)
+                            .blur(18.dp)
                             .background(dominant, artShape)
                     )
                 }
@@ -201,7 +199,7 @@ fun ExpandedMediaCard(
                         contentDescription = media.album,
                         contentScale = ContentScale.Crop,
                         modifier = Modifier
-                            .size(58.dp)
+                            .size(64.dp)
                             .graphicsLayer {
                                 scaleX = artScale
                                 scaleY = artScale
@@ -211,7 +209,7 @@ fun ExpandedMediaCard(
                 } else {
                     Box(
                         modifier = Modifier
-                            .size(58.dp)
+                            .size(64.dp)
                             .graphicsLayer {
                                 scaleX = artScale
                                 scaleY = artScale
@@ -224,22 +222,22 @@ fun ExpandedMediaCard(
                             imageVector = Icons.Rounded.MusicNote,
                             contentDescription = null,
                             tint = Color.White,
-                            modifier = Modifier.size(26.dp)
+                            modifier = Modifier.size(28.dp)
                         )
                     }
                 }
             }
 
-            Spacer(modifier = Modifier.width(12.dp))
+            Spacer(modifier = Modifier.width(14.dp))
 
             Column(
                 modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(2.dp)
+                verticalArrangement = Arrangement.spacedBy(3.dp)
             ) {
                 Text(
                     text = media.title,
                     color = Color.White,
-                    fontSize = 16.sp,
+                    fontSize = 17.sp,
                     fontWeight = FontWeight.Bold,
                     maxLines = 1,
                     modifier = Modifier.basicMarquee()
@@ -247,61 +245,41 @@ fun ExpandedMediaCard(
                 val subtitle = if (media.lyricLine.isNotBlank()) media.lyricLine else media.artist
                 Text(
                     text = subtitle,
-                    color = if (media.lyricLine.isNotBlank()) accent else Color(0xFFA1A1AA),
-                    fontSize = 13.sp,
+                    color = if (media.lyricLine.isNotBlank()) accent else Color(0xFF98989F),
+                    fontSize = 13.5.sp,
                     fontWeight = if (media.lyricLine.isNotBlank()) FontWeight.Medium else FontWeight.Normal,
                     maxLines = 1,
                     modifier = Modifier.basicMarquee()
                 )
             }
 
-            Spacer(modifier = Modifier.width(8.dp))
+            Spacer(modifier = Modifier.width(12.dp))
 
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                WaveformVisualizer(
-                    isPlaying = media.isPlaying,
-                    animationsFrozen = animationsFrozen,
-                    tintColor = dominant,
-                    accentColor = accent,
-                    width = 24.dp,
-                    height = 18.dp
-                )
-                Box(
-                    modifier = Modifier
-                        .size(26.dp)
-                        .clip(CircleShape)
-                        .background(Color.White.copy(alpha = 0.12f))
-                        .clickable(onClick = onClose),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Close,
-                        contentDescription = "Collapse",
-                        tint = Color(0xFFD4D4D8),
-                        modifier = Modifier.size(14.dp)
-                    )
-                }
-            }
+            WaveformVisualizer(
+                isPlaying = media.isPlaying,
+                animationsFrozen = animationsFrozen,
+                tintColor = dominant,
+                accentColor = accent,
+                width = 28.dp,
+                height = 20.dp
+            )
         }
 
-        // MIDDLE ROW: Apple-style slim capsule scrubber with elapsed / remaining timestamps
+        // MIDDLE ROW: Slim tinted capsule scrubber with elapsed / remaining timestamps
         val shownMs = if (isScrubbing) (scrubFraction * media.durationMs).toLong() else livePosMs
         val remainingMs = (media.durationMs - shownMs).coerceAtLeast(0L)
 
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(top = 6.dp),
+                .padding(top = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Text(
                 text = formatTimeMs(shownMs),
                 style = TabularStyle,
-                color = Color(0xFFA1A1AA),
+                color = Color(0xFF98989F),
                 fontSize = 11.sp,
                 fontWeight = FontWeight.Medium
             )
@@ -309,7 +287,7 @@ fun ExpandedMediaCard(
             Box(
                 modifier = Modifier
                     .weight(1f)
-                    .height(24.dp)
+                    .height(22.dp)
                     .onSizeChanged { barWidthPx = it.width.toFloat().coerceAtLeast(1f) }
                     .pointerInput(media.durationMs) {
                         detectTapGestures { offset ->
@@ -347,14 +325,14 @@ fun ExpandedMediaCard(
                         .fillMaxWidth()
                         .height(scrubberHeight)
                         .clip(CircleShape)
-                        .background(Color.White.copy(alpha = 0.20f))
+                        .background(Color.White.copy(alpha = 0.18f))
                 ) {
                     Box(
                         modifier = Modifier
                             .fillMaxWidth(currentFraction.coerceIn(0.01f, 1f))
                             .fillMaxHeight()
                             .clip(CircleShape)
-                            .background(Color.White.copy(alpha = if (isScrubbing) 1f else 0.92f))
+                            .background(Brush.horizontalGradient(listOf(dominant, accent)))
                     )
                 }
             }
@@ -362,13 +340,13 @@ fun ExpandedMediaCard(
             Text(
                 text = if (media.durationMs > 0L) "-${formatTimeMs(remainingMs)}" else "0:00",
                 style = TabularStyle,
-                color = Color(0xFFA1A1AA),
+                color = Color(0xFF98989F),
                 fontSize = 11.sp,
                 fontWeight = FontWeight.Medium
             )
         }
 
-        // BOTTOM ROW: Balanced Apple Music transport controls
+        // BOTTOM ROW: Balanced spacious controls
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
@@ -399,7 +377,7 @@ fun ExpandedMediaCard(
 
             Box(
                 modifier = Modifier
-                    .size(44.dp)
+                    .size(46.dp)
                     .clip(CircleShape)
                     .clickable {
                         HapticHelper.tick(context, hapticsEnabled, view)
@@ -411,13 +389,13 @@ fun ExpandedMediaCard(
                     imageVector = Icons.Rounded.SkipPrevious,
                     contentDescription = "Previous",
                     tint = Color.White,
-                    modifier = Modifier.size(32.dp)
+                    modifier = Modifier.size(34.dp)
                 )
             }
 
             Box(
                 modifier = Modifier
-                    .size(50.dp)
+                    .size(52.dp)
                     .graphicsLayer {
                         scaleX = playScale
                         scaleY = playScale
@@ -434,13 +412,13 @@ fun ExpandedMediaCard(
                     imageVector = if (media.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
                     contentDescription = if (media.isPlaying) "Pause" else "Play",
                     tint = Color.White,
-                    modifier = Modifier.size(38.dp)
+                    modifier = Modifier.size(40.dp)
                 )
             }
 
             Box(
                 modifier = Modifier
-                    .size(44.dp)
+                    .size(46.dp)
                     .clip(CircleShape)
                     .clickable {
                         HapticHelper.tick(context, hapticsEnabled, view)
@@ -452,7 +430,7 @@ fun ExpandedMediaCard(
                     imageVector = Icons.Rounded.SkipNext,
                     contentDescription = "Next",
                     tint = Color.White,
-                    modifier = Modifier.size(32.dp)
+                    modifier = Modifier.size(34.dp)
                 )
             }
 
@@ -462,7 +440,7 @@ fun ExpandedMediaCard(
                     .clip(CircleShape)
                     .clickable {
                         HapticHelper.tick(context, hapticsEnabled, view)
-                        try { media.contentIntent?.send() } catch (_: Exception) {}
+                        AppLaunchHelper.open(context, media.contentIntent, media.packageName)
                         onClose()
                     },
                 contentAlignment = Alignment.Center
