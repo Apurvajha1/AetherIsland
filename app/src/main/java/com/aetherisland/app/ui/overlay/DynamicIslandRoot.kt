@@ -4,7 +4,6 @@ import android.content.res.Configuration
 import android.os.SystemClock
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -36,7 +35,6 @@ import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -51,7 +49,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -70,6 +67,10 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 
 internal val TabularStyle = TextStyle(fontFeatureSettings = "tnum")
+
+// Pure OLED Apple Dynamic Island pitch black + hairline graphite rim
+private val AppleIslandBlack = Color(0xFF000000)
+private val AppleIslandRim = Color(0xFF202227)
 
 @Composable
 fun DynamicIslandRoot(state: IslandState) {
@@ -93,9 +94,7 @@ fun DynamicIslandRoot(state: IslandState) {
     val isSplit = state.mode == IslandMode.SPLIT_DUAL_PILL && state.secondaryActivity != null
     val primary = state.primaryActivity
     val focusManager = LocalFocusManager.current
-    val scheme = MaterialTheme.colorScheme
 
-    // Keep latest values without restarting pointerInput coroutines mid-tap!
     val currentExpanded by rememberUpdatedState(isExpanded)
     val currentPrimaryId by rememberUpdatedState(primary.id)
     val currentHaptics by rememberUpdatedState(config.hapticsEnabled)
@@ -107,26 +106,20 @@ fun DynamicIslandRoot(state: IslandState) {
         config.compactWidthDp
     }
 
-    val expandedWidth = (screenW - 24f).coerceIn(308f, 400f).dp
-    val expandedMediaHeight = (screenH * 0.25f).coerceIn(202f, 232f).dp
+    val expandedWidth = (screenW - 20f).coerceIn(310f, 404f).dp
+    val expandedMediaHeight = (screenH * 0.21f).coerceIn(174f, 198f).dp
 
-    val targetWidth = when (state.mode) {
-        IslandMode.EXPANDED_CARD -> expandedWidth
-        else -> safeCompactWidth.dp
+    val targetWidth = if (isExpanded) expandedWidth else safeCompactWidth.dp
+    val targetHeight = when {
+        !isExpanded -> config.compactHeightDp.dp
+        primary is LiveActivity.MediaPlayback -> expandedMediaHeight
+        primary is LiveActivity.NotificationAlert -> if (primary.directReply != null) 188.dp else 138.dp
+        primary is LiveActivity.ActiveCall -> 144.dp
+        else -> 132.dp
     }
-    val targetHeight = when (state.mode) {
-        IslandMode.EXPANDED_CARD -> when (primary) {
-            is LiveActivity.MediaPlayback -> expandedMediaHeight
-            is LiveActivity.NotificationAlert -> if (primary.directReply != null) 192.dp else 142.dp
-            is LiveActivity.ActiveCall -> 152.dp
-            else -> 140.dp
-        }
-        else -> config.compactHeightDp.dp
-    }
-    val targetRadius = if (isExpanded) 32.dp else config.cornerRadiusDp.dp
-    val targetPaddingH = if (isExpanded) 16.dp else 10.dp
-    val targetPaddingV = if (isExpanded) 12.dp else 3.dp
-    val targetBorderW = if (isExpanded) 1.5.dp else 1.dp
+    val targetRadius = if (isExpanded) 38.dp else config.cornerRadiusDp.dp
+    val targetPaddingH = if (isExpanded) 18.dp else 11.dp
+    val targetPaddingV = if (isExpanded) 14.dp else 3.dp
 
     val widthSpec = if (isExpanded) SpringPhysics.ExpandWidthSpec else SpringPhysics.CollapseSizeSpec
     val heightSpec = if (isExpanded) SpringPhysics.ExpandHeightSpec else SpringPhysics.CollapseSizeSpec
@@ -136,11 +129,10 @@ fun DynamicIslandRoot(state: IslandState) {
     val animRadius by animateDpAsState(targetValue = targetRadius, animationSpec = widthSpec, label = "r")
     val animPaddingH by animateDpAsState(targetValue = targetPaddingH, animationSpec = widthSpec, label = "ph")
     val animPaddingV by animateDpAsState(targetValue = targetPaddingV, animationSpec = heightSpec, label = "pv")
-    val animBorderW by animateDpAsState(targetValue = targetBorderW, animationSpec = widthSpec, label = "bw")
 
     var isPressed by remember { mutableStateOf(false) }
     val pressScale by animateFloatAsState(
-        targetValue = if (isPressed && !isExpanded) 0.955f else 1.0f,
+        targetValue = if (isPressed && !isExpanded) 0.945f else 1.0f,
         animationSpec = SpringPhysics.PillFloatSpec,
         label = "press"
     )
@@ -151,33 +143,7 @@ fun DynamicIslandRoot(state: IslandState) {
     val smoothDragY by animateFloatAsState(targetValue = dragOffsetY, animationSpec = SpringPhysics.PillFloatSpec, label = "dy")
     val swipeAlpha = (1f - (abs(smoothDragX) / 160f)).coerceIn(0.35f, 1f)
 
-    // True Material You tonal colors pulling live from the active app theme
-    val accentColor = when (primary) {
-        is LiveActivity.MediaPlayback -> Color(primary.dominantColor)
-        is LiveActivity.HardwarePopup -> Color(primary.accentColor)
-        is LiveActivity.ActiveCall -> Color(0xFF22C55E)
-        is LiveActivity.Navigation -> Color(0xFF38BDF8)
-        is LiveActivity.TimerChronometer -> Color(0xFFF59E0B)
-        is LiveActivity.NotificationAlert -> Color(primary.accentColor)
-        is LiveActivity.ProgressTask -> scheme.primary
-    }
-
-    val targetContainerColor = when {
-        !isExpanded -> lerp(Color(0xFF14151E), scheme.primary, 0.24f)
-        primary is LiveActivity.MediaPlayback -> lerp(Color(primary.surfaceTintColor), Color(primary.dominantColor), 0.20f)
-        primary is LiveActivity.ActiveCall -> Color(0xFF0E3320)
-        primary is LiveActivity.Navigation -> Color(0xFF0C2E4A)
-        primary is LiveActivity.TimerChronometer -> Color(0xFF332107)
-        else -> lerp(Color(0xFF161826), scheme.primary, 0.30f)
-    }
-    val animContainer by animateColorAsState(targetValue = targetContainerColor, animationSpec = SpringPhysics.ColorSpec, label = "container")
-    val animBorder by animateColorAsState(
-        targetValue = if (isExpanded) accentColor.copy(alpha = 0.85f) else scheme.primary.copy(alpha = 0.50f),
-        animationSpec = SpringPhysics.ColorSpec,
-        label = "border"
-    )
-
-    // Stable pointerInput(Unit) prevents gesture cancellation & re-trigger flicker when state.mode changes!
+    // Stable pointerInput(Unit) — never cancelled or re-triggered on expand/collapse
     val stableTapModifier = Modifier.pointerInput(Unit) {
         detectTapGestures(
             onPress = {
@@ -192,7 +158,7 @@ fun DynamicIslandRoot(state: IslandState) {
             },
             onTap = {
                 val now = SystemClock.elapsedRealtime()
-                if (now - lastTapMs < 260L) return@detectTapGestures
+                if (now - lastTapMs < 280L) return@detectTapGestures
                 lastTapMs = now
                 if (!currentExpanded) {
                     HapticHelper.tick(context, currentHaptics, view)
@@ -201,7 +167,7 @@ fun DynamicIslandRoot(state: IslandState) {
             },
             onLongPress = {
                 val now = SystemClock.elapsedRealtime()
-                if (now - lastTapMs < 260L) return@detectTapGestures
+                if (now - lastTapMs < 280L) return@detectTapGestures
                 lastTapMs = now
                 if (!currentExpanded) {
                     HapticHelper.click(context, currentHaptics, view)
@@ -239,7 +205,7 @@ fun DynamicIslandRoot(state: IslandState) {
                 onDragEnd = {
                     if (currentExpanded && dragOffsetY < -36f) {
                         val now = SystemClock.elapsedRealtime()
-                        if (now - lastTapMs >= 260L) {
+                        if (now - lastTapMs >= 280L) {
                             lastTapMs = now
                             HapticHelper.tick(context, currentHaptics, view)
                             focusManager.clearFocus()
@@ -294,14 +260,15 @@ fun DynamicIslandRoot(state: IslandState) {
         ) {
             val pillShape = RoundedCornerShape(animRadius)
 
+            // True pitch-black OLED Apple Dynamic Island with subtle hairline graphite rim
             Box(
                 modifier = Modifier
                     .size(animWidth, animHeight)
                     .clip(pillShape)
-                    .background(animContainer)
+                    .background(AppleIslandBlack)
                     .border(
-                        width = animBorderW,
-                        color = animBorder,
+                        width = 0.75.dp,
+                        color = AppleIslandRim,
                         shape = pillShape
                     )
                     .padding(
@@ -313,9 +280,9 @@ fun DynamicIslandRoot(state: IslandState) {
                 AnimatedContent(
                     targetState = isExpanded,
                     transitionSpec = {
-                        (fadeIn(tween(150, delayMillis = 20, easing = FastOutSlowInEasing)) +
-                            scaleIn(initialScale = 0.96f, animationSpec = tween(170, delayMillis = 20, easing = FastOutSlowInEasing))) togetherWith
-                            fadeOut(tween(70, easing = FastOutSlowInEasing))
+                        (fadeIn(tween(140, delayMillis = 25, easing = FastOutSlowInEasing)) +
+                            scaleIn(initialScale = 0.96f, animationSpec = tween(160, delayMillis = 25, easing = FastOutSlowInEasing))) togetherWith
+                            fadeOut(tween(65, easing = FastOutSlowInEasing))
                     },
                     label = "island_expand_state"
                 ) { expanded ->
@@ -327,7 +294,7 @@ fun DynamicIslandRoot(state: IslandState) {
                             blurEnabled = config.blurEffectsEnabled,
                             onClose = {
                                 val now = SystemClock.elapsedRealtime()
-                                if (now - lastTapMs < 260L) return@ExpandedActivityHost
+                                if (now - lastTapMs < 280L) return@ExpandedActivityHost
                                 lastTapMs = now
                                 HapticHelper.tick(context, config.hapticsEnabled, view)
                                 focusManager.clearFocus()
@@ -345,10 +312,11 @@ fun DynamicIslandRoot(state: IslandState) {
                 }
             }
 
+            // Detached pure-black Apple satellite bubble for dual live activities
             AnimatedVisibility(
                 visible = isSplit && !isExpanded && state.secondaryActivity != null,
-                enter = fadeIn(tween(180)) + scaleIn(initialScale = 0.5f),
-                exit = fadeOut(tween(120)) + scaleOut(targetScale = 0.5f)
+                enter = fadeIn(tween(180)) + scaleIn(initialScale = 0.4f),
+                exit = fadeOut(tween(120)) + scaleOut(targetScale = 0.4f)
             ) {
                 val sec = state.secondaryActivity
                 if (sec != null) {
@@ -358,8 +326,8 @@ fun DynamicIslandRoot(state: IslandState) {
                             modifier = Modifier
                                 .size(config.compactHeightDp.dp)
                                 .clip(CircleShape)
-                                .background(lerp(Color(0xFF14151E), scheme.primary, 0.24f))
-                                .border(1.dp, scheme.primary.copy(alpha = 0.5f), CircleShape),
+                                .background(AppleIslandBlack)
+                                .border(0.75.dp, AppleIslandRim, CircleShape),
                             contentAlignment = Alignment.Center
                         ) {
                             SatelliteMiniIcon(sec, state.animationsFrozen)
@@ -382,15 +350,15 @@ private fun SatelliteMiniIcon(activity: LiveActivity, animationsFrozen: Boolean)
             width = 16.dp,
             height = 11.dp
         )
-        is LiveActivity.ActiveCall -> Icon(Icons.Rounded.Call, null, tint = Color(0xFF4ADE80), modifier = Modifier.size(14.dp))
-        is LiveActivity.TimerChronometer -> Icon(Icons.Rounded.Timer, null, tint = Color(0xFFFBBF24), modifier = Modifier.size(14.dp))
-        is LiveActivity.Navigation -> Icon(directionIcon(activity.direction), null, tint = Color(0xFF38BDF8), modifier = Modifier.size(14.dp))
+        is LiveActivity.ActiveCall -> Icon(Icons.Rounded.Call, null, tint = Color(0xFF30D158), modifier = Modifier.size(14.dp))
+        is LiveActivity.TimerChronometer -> Icon(Icons.Rounded.Timer, null, tint = Color(0xFFFF9F0A), modifier = Modifier.size(14.dp))
+        is LiveActivity.Navigation -> Icon(directionIcon(activity.direction), null, tint = Color(0xFF0A84FF), modifier = Modifier.size(14.dp))
         is LiveActivity.HardwarePopup -> Icon(hardwareIcon(activity.eventType), null, tint = Color(activity.accentColor), modifier = Modifier.size(14.dp))
         is LiveActivity.ProgressTask -> CircularProgressIndicator(
             progress = { if (activity.maxProgress > 0) activity.progress.toFloat() / activity.maxProgress else 0f },
             modifier = Modifier.size(14.dp),
             strokeWidth = 2.dp,
-            color = MaterialTheme.colorScheme.primary
+            color = Color(0xFF0A84FF)
         )
         is LiveActivity.NotificationAlert -> Icon(Icons.Rounded.Notifications, null, tint = Color(activity.accentColor), modifier = Modifier.size(14.dp))
     }

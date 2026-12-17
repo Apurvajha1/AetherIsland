@@ -23,6 +23,7 @@ import com.aetherisland.app.domain.repository.IslandRepository
 import com.aetherisland.app.service.ServiceLifecycleOwner
 import com.aetherisland.app.ui.theme.AetherIslandTheme
 import kotlinx.coroutines.delay
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -38,6 +39,7 @@ class OverlayWindowManager(
     private var lastExpandedBounds: Boolean? = null
     private var lastExpandTimestampMs: Long = 0L
     private var cutoutMeasured = false
+    private val isUpdatingLayout = AtomicBoolean(false)
 
     private fun dpToPx(dp: Float): Int =
         (dp * context.resources.displayMetrics.density).roundToInt()
@@ -79,7 +81,6 @@ class OverlayWindowManager(
         }
 
         val composeView = ComposeView(context).apply {
-            // Native Compose GPU layer — prevents offscreen texture flash on resize
             setLayerType(View.LAYER_TYPE_NONE, null)
             setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnDetachedFromWindow)
             setViewTreeLifecycleOwner(lifecycleOwner)
@@ -89,7 +90,7 @@ class OverlayWindowManager(
             setOnTouchListener { _, event ->
                 if (event.action == MotionEvent.ACTION_OUTSIDE) {
                     val elapsedSinceExpand = SystemClock.elapsedRealtime() - lastExpandTimestampMs
-                    if (elapsedSinceExpand > 320L && IslandRepository.state.value.mode == IslandMode.EXPANDED_CARD) {
+                    if (elapsedSinceExpand > 360L && IslandRepository.state.value.mode == IslandMode.EXPANDED_CARD) {
                         IslandRepository.setExpanded(false)
                     }
                     true
@@ -133,10 +134,10 @@ class OverlayWindowManager(
                         lastExpandTimestampMs = SystemClock.elapsedRealtime()
                     }
 
-                    // Keep the larger window bounds alive until the Compose collapse spring finishes
-                    // so WindowManager never interrupts the render loop mid-animation.
+                    // Keep the expanded transparent canvas alive until the collapse spring settles
+                    // so WindowManager never flashes or interrupts Compose mid-animation.
                     if (!isExpanded && lastExpandedBounds == true) {
-                        delay(580L)
+                        delay(650L)
                     }
 
                     val safeWidth = if (islandState.config.autoCenterCutout) {
@@ -145,7 +146,6 @@ class OverlayWindowManager(
                         islandState.config.compactWidthDp
                     }
 
-                    // Post layout update to the next Choreographer message so it never runs mid-Compose-frame
                     post {
                         updateWindowLayout(
                             isExpanded = isExpanded,
@@ -230,54 +230,59 @@ class OverlayWindowManager(
         autoCenter: Boolean,
         cutoutOffsetX: Int
     ) {
-        val view = rootView ?: return
-        val params = layoutParams ?: return
-        if (!view.isAttachedToWindow) return
-
-        val screenW = screenWidthDp()
-        val screenH = screenHeightDp()
-        val expandedW = (screenW - 16f).coerceIn(308f, 412f)
-        val expandedH = (screenH * 0.28f).coerceIn(220f, 268f)
-
-        val compactWindowW = if (isSplit) compactWidthDp + compactHeightDp + 16f else compactWidthDp + 12f
-        val targetWidthPx = if (isExpanded) dpToPx(expandedW) else dpToPx(compactWindowW)
-        val targetHeightPx = if (isExpanded) dpToPx(expandedH) else dpToPx(compactHeightDp + 10f)
-
-        val targetX = (if (autoCenter) cutoutOffsetX else 0) + configOffsetX
-        val targetY = configOffsetY.coerceAtLeast(8)
-
-        val boundsChanged = params.width != targetWidthPx || params.height != targetHeightPx
-        val flagsChanged = lastFocusableState != wantsKeyboardFocus ||
-            lastWatchOutsideState != watchOutside
-        val posChanged = params.x != targetX || params.y != targetY
-
-        if (!boundsChanged && !flagsChanged && !posChanged) return
-
-        lastExpandedBounds = isExpanded
-        lastFocusableState = wantsKeyboardFocus
-        lastWatchOutsideState = watchOutside
-
-        var flags = WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
-            WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
-            WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS
-
-        if (!wantsKeyboardFocus) {
-            flags = flags or WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
-        }
-        if (watchOutside) {
-            flags = flags or WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH
-        }
-
-        params.width = targetWidthPx
-        params.height = targetHeightPx
-        params.flags = flags
-        params.x = targetX
-        params.y = targetY
-        params.windowAnimations = 0
-
+        if (!isUpdatingLayout.compareAndSet(false, true)) return
         try {
-            windowManager.updateViewLayout(view, params)
-        } catch (_: Exception) {
+            val view = rootView ?: return
+            val params = layoutParams ?: return
+            if (!view.isAttachedToWindow) return
+
+            val screenW = screenWidthDp()
+            val screenH = screenHeightDp()
+            val expandedW = (screenW - 14f).coerceIn(312f, 416f)
+            val expandedH = (screenH * 0.25f).coerceIn(196f, 244f)
+
+            val compactWindowW = if (isSplit) compactWidthDp + compactHeightDp + 16f else compactWidthDp + 12f
+            val targetWidthPx = if (isExpanded) dpToPx(expandedW) else dpToPx(compactWindowW)
+            val targetHeightPx = if (isExpanded) dpToPx(expandedH) else dpToPx(compactHeightDp + 10f)
+
+            val targetX = (if (autoCenter) cutoutOffsetX else 0) + configOffsetX
+            val targetY = configOffsetY.coerceAtLeast(8)
+
+            val boundsChanged = params.width != targetWidthPx || params.height != targetHeightPx
+            val flagsChanged = lastFocusableState != wantsKeyboardFocus ||
+                lastWatchOutsideState != watchOutside
+            val posChanged = params.x != targetX || params.y != targetY
+
+            if (!boundsChanged && !flagsChanged && !posChanged) return
+
+            lastExpandedBounds = isExpanded
+            lastFocusableState = wantsKeyboardFocus
+            lastWatchOutsideState = watchOutside
+
+            var flags = WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
+                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+                WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS
+
+            if (!wantsKeyboardFocus) {
+                flags = flags or WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+            }
+            if (watchOutside) {
+                flags = flags or WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH
+            }
+
+            params.width = targetWidthPx
+            params.height = targetHeightPx
+            params.flags = flags
+            params.x = targetX
+            params.y = targetY
+            params.windowAnimations = 0
+
+            try {
+                windowManager.updateViewLayout(view, params)
+            } catch (_: Exception) {
+            }
+        } finally {
+            isUpdatingLayout.set(false)
         }
     }
 }

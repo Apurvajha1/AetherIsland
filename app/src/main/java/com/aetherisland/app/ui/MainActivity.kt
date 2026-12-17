@@ -313,9 +313,9 @@ private fun ModulesHomeScreen(
                                 LiveActivity.MediaPlayback(
                                     id = "demo_music_preview",
                                     packageName = context.packageName,
-                                    title = "AetherWave",
-                                    artist = "Material You v1.2.1",
-                                    lyricLine = "Starburst art · 120Hz springs",
+                                    title = "Midnight City",
+                                    artist = "Apple OLED Island",
+                                    lyricLine = "Waiting in a car",
                                     isPlaying = true,
                                     positionMs = 42_000L,
                                     durationMs = 198_000L,
@@ -334,7 +334,7 @@ private fun ModulesHomeScreen(
                                 LiveActivity.HardwarePopup(
                                     id = "demo_test",
                                     eventType = SystemEventType.CHARGING_CONNECTED,
-                                    title = "AetherIsland v1.2.1",
+                                    title = "AetherIsland v2.0",
                                     subtitle = "Material You · 120Hz",
                                     batteryPercent = 100,
                                     expiresAtMs = System.currentTimeMillis() + 3500L
@@ -456,7 +456,7 @@ private fun ModulesHomeScreen(
         FeatureToggleRow(
             icon = Icons.Rounded.MusicNote,
             title = "Live Media & Lyrics Ticker",
-            subtitle = "Starburst art, favorite heart, scrubber, and compact lyric/artist line",
+            subtitle = "OLED Music Live Activity, slim scrubber, favorite heart & lyrics ticker",
             checked = config.enableMedia,
             onToggle = { v -> scope.launch { dataStore.updateConfig { it.copy(enableMedia = v) } } }
         )
@@ -513,7 +513,7 @@ private fun ModulesHomeScreen(
                 Icon(Icons.Rounded.AutoAwesome, null, tint = MaterialTheme.colorScheme.secondary)
                 Spacer(modifier = Modifier.width(10.dp))
                 Text(
-                    text = "v1.2.1 (Build 4) · 100% On-Device · Zero ads",
+                    text = "v2.0.0 (Build 5) · 100% On-Device · Zero ads",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
