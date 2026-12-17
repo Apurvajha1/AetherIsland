@@ -367,7 +367,18 @@ fun DynamicIslandRoot(
                         .size(compactH)
                         .clip(CircleShape)
                         .background(AppleIslandBlack)
-                        .border(0.75.dp, AppleIslandRim, CircleShape),
+                        .border(0.75.dp, AppleIslandRim, CircleShape)
+                        .pointerInput(sec.id) {
+                            detectTapGestures(
+                                onTap = {
+                                    val now = SystemClock.elapsedRealtime()
+                                    if (now - lastTapMs < 280L) return@detectTapGestures
+                                    lastTapMs = now
+                                    HapticHelper.tick(context, currentHaptics, view)
+                                    IslandRepository.promoteAndExpand(sec.id)
+                                }
+                            )
+                        },
                     contentAlignment = Alignment.Center
                 ) {
                     SatelliteMiniIcon(sec, state.animationsFrozen)

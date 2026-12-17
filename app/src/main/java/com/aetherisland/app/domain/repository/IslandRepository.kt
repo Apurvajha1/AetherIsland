@@ -25,6 +25,7 @@ object IslandRepository {
     private val activitiesMap = MutableStateFlow<Map<String, LiveActivity>>(emptyMap())
     private val configFlow = MutableStateFlow(IslandConfig())
     private val userExpanded = MutableStateFlow(false)
+    private val pinnedPrimaryId = MutableStateFlow<String?>(null)
     private val animationsFrozen = MutableStateFlow(false)
     private val inlineReplyFocused = MutableStateFlow(false)
     private val cutoutCenterXOffsetPx = MutableStateFlow(0)
@@ -75,8 +76,9 @@ object IslandRepository {
     val state: StateFlow<IslandState> = combine(
         activitiesMap,
         configFlow,
-        uiFlagsFlow
-    ) { map, config, flags ->
+        uiFlagsFlow,
+        pinnedPrimaryId
+    ) { map, config, flags, pinnedId ->
         if (!config.enabled) {
             return@combine IslandState(
                 mode = IslandMode.HIDDEN,
@@ -101,9 +103,18 @@ object IslandRepository {
                     .thenByDescending { it.timestampMs }
             )
 
-        val primary = sorted.firstOrNull()
-        val secondary = if (config.splitDualPill && sorted.size >= 2) {
-            sorted.drop(1).firstOrNull { it !is LiveActivity.HardwarePopup }
+        val pinned = if (pinnedId != null) sorted.firstOrNull { it.id == pinnedId } else null
+        val ordered = if (pinned != null && sorted.firstOrNull()?.id != pinned.id &&
+            sorted.firstOrNull() !is LiveActivity.ActiveCall
+        ) {
+            listOf(pinned) + sorted.filter { it.id != pinned.id }
+        } else {
+            sorted
+        }
+
+        val primary = ordered.firstOrNull()
+        val secondary = if (config.splitDualPill && ordered.size >= 2) {
+            ordered.drop(1).firstOrNull { it !is LiveActivity.HardwarePopup }
         } else {
             null
         }
@@ -156,6 +167,7 @@ object IslandRepository {
 
     fun removeActivity(id: String) {
         popupJobs.remove(id)?.cancel()
+        if (pinnedPrimaryId.value == id) pinnedPrimaryId.value = null
         activitiesMap.update { current ->
             if (current.containsKey(id)) {
                 val updated = current - id
@@ -205,6 +217,13 @@ object IslandRepository {
 
     fun toggleExpanded() {
         setExpanded(!userExpanded.value)
+    }
+
+    fun promoteAndExpand(id: String) {
+        if (activitiesMap.value.containsKey(id)) {
+            pinnedPrimaryId.value = id
+            userExpanded.value = true
+        }
     }
 
     fun setAnimationsFrozen(frozen: Boolean) {
