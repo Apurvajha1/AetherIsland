@@ -1,45 +1,46 @@
 # Contributing to AetherIsland
 
-Thank you for helping improve **AetherIsland**!  
-> Note: This project was **created 100% with the help of AI**. Human and AI-assisted contributions that improve stability, smoothness, device compatibility, or code clarity are warmly welcome.
+Thanks for helping improve **AetherIsland**! Bug fixes, smoothness improvements, device-compatibility tuning, and clean documentation PRs are all welcome.
 
 ---
 
-## Modular Architecture Guide
+## Modular Architecture
 
-Keep changes scoped to the appropriate layer:
+Keep changes focused inside the right layer:
 
-- `domain/model/` — Immutable state models (`IslandState`, `IslandConfig`, `LiveActivity`).
+- `domain/model/` — Immutable state models (`IslandState`, `IslandConfig`, `AppThemeId`, `LiveActivity`).
 - `domain/repository/` — `IslandRepository` priority arbitration and state updates.
-- `data/datastore/` — `SettingsDataStore` persistence (avoid blocking the main thread).
-- `service/` & `receiver/` — `IslandAccessibilityService`, `IslandNotificationListener`, `MediaSessionTracker`, and `SystemEventReceiver` (use `goAsync()` with timeouts for receivers).
-- `ui/overlay/` — Keep overlay views modular:
-  - `OverlayWindowManager.kt` — Pre-allocated hardware-layered `WindowManager` bounds & `DisplayCutout` detection.
-  - `SpringPhysics.kt` — Spring specs for expand, collapse, and squish feedback.
-  - `DynamicIslandRoot.kt` — Outer pill shell, gestures, and GPU clipping.
-  - `CompactIslandContent.kt` — Status-bar-safe compact & split-pill layouts.
-  - `ExpandedMediaCard.kt` — Album art glow, scrubber, and media controls.
-  - `ExpandedActivityCards.kt` — Call, notification, navigation, timer, progress, and hardware cards.
-- `ui/components/` — Reusable UI components like the 16×16 pixel-art `AetherMascot`.
-- `ui/screens/` — Setup, onboarding, calibration, and app filter screens.
+- `data/datastore/` — `SettingsDataStore` persistence (never block the main thread).
+- `service/` & `receiver/` — `IslandAccessibilityService`, `IslandNotificationListener`, `MediaSessionTracker`, and `SystemEventReceiver`.
+- `ui/components/` — Reusable visual elements such as `ModernHeroShapes`.
+- `ui/overlay/` — Modular Dynamic Island overlay:
+  - `OverlayWindowManager.kt` — Hardware-layered window bounds, `DisplayCutout` measurement, and notification-shade clearance.
+  - `SpringPhysics.kt` — Expand, collapse, and squish spring curves.
+  - `WaveformVisualizer.kt` — 5-bar animated audio waveform.
+  - `DynamicIslandRoot.kt` — Liquid Glass container, gestures, and detached satellite bubble.
+  - `CompactIslandContent.kt` — Status-bar-safe compact pill views.
+  - `ExpandedMediaCard.kt` — Album art glow, scrubber, Favorite toggle, and transport controls.
+  - `ExpandedActivityCards.kt` — Calls, notifications with inline reply, navigation, timers, progress, and hardware cards.
+- `ui/screens/` — Onboarding, setup, calibration, and app filter screens.
+- `ui/theme/` — Material You and colorful Material 3 theme definitions.
 
 ---
 
-## Testing & Verification
+## Development Guidelines
 
-1. **Zero Placeholders:** Every submitted file must compile cleanly with no `TODO` stubs.
-2. **Smoothness & Status Bar Check:**
-   - Avoid `WRAP_CONTENT` resizing inside `WindowManager` during active spring frames.
-   - Keep `CompactPillContent` constrained inside `compactWidthDp` so it never overlaps the status bar clock or battery percentage.
-   - Load bitmaps/app icons on `Dispatchers.IO`, never on the main thread.
-3. **Build Verification:**
-   - Run `./gradlew assembleDebug` locally, or push to your fork and verify the GitHub Actions workflow passes cleanly.
+1. **No Placeholders:** Every file must compile cleanly with zero `TODO` stubs.
+2. **Smoothness & Shade Safety:**
+   - Avoid `WRAP_CONTENT` resizing in `WindowManager` during active animations.
+   - Keep the collapsed pill clear of the top swipe strip and side status-bar icons.
+   - Load icons and bitmaps on `Dispatchers.IO`, never on the main thread.
+3. **Privacy First:** Do not add `INTERNET` permission, analytics, or screen-content reading.
+4. **Release Hygiene:** Push feature PRs to `main`. Releases are cut only via `v*` tags—update `CHANGELOG.md` and `ROADMAP.md` when preparing a release.
 
 ---
 
 ## Pull Request Checklist
 
-- [ ] Code compiles cleanly with zero new warnings or errors.
-- [ ] Tested on a real device or emulator (especially compact pill width vs. status bar icons).
-- [ ] Privacy preserved (no `INTERNET` permission, no telemetry, no screen-content logging).
-- [ ] `README.md` or comments updated if new calibration options or permissions were added.
+- [ ] Code compiles cleanly with `./gradlew assembleDebug`.
+- [ ] Tested on a real device or emulator (including notification shade pull-down and expanded message fit).
+- [ ] Documentation (`README.md`, `CHANGELOG.md`, or `ROADMAP.md`) updated if features or behavior changed.
+- [ ] Privacy guarantees remain intact (zero network access).

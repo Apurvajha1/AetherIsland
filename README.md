@@ -2,93 +2,101 @@
 
 # AetherIsland
 
-**A zero-ad, open-source Dynamic Island for Android 10–16**  
-Built with Kotlin, Jetpack Compose, screen-adaptive 120Hz spring physics, 4 curated themes, and 24×24 pixel-art anime companions.
+**A colorful, zero-ad, open-source Dynamic Island for Android 10–16**  
+Apple-style Liquid Glass overlay · Material You & vibrant themes · Smooth 120Hz spring physics
 
+![Version](https://img.shields.io/badge/Release-v1.0.0-6366F1?style=for-the-badge)
 ![Android](https://img.shields.io/badge/Android-10%E2%80%9316%20(API%2029--36)-3DDC84?style=for-the-badge&logo=android&logoColor=white)
 ![Kotlin](https://img.shields.io/badge/Kotlin-2.0.21-7F52FF?style=for-the-badge&logo=kotlin&logoColor=white)
-![Jetpack Compose](https://img.shields.io/badge/Jetpack%20Compose-Material%203-4285F4?style=for-the-badge&logo=jetpackcompose&logoColor=white)
 ![License](https://img.shields.io/badge/License-MIT-F59E0B?style=for-the-badge)
-![AI Built](https://img.shields.io/badge/Built%20With-100%25%20AI-A855F7?style=for-the-badge&logo=openai&logoColor=white)
 
 </div>
 
-> [!NOTE]
-> **AI Attribution:** This entire project—including its Kotlin/Jetpack Compose codebase, screen-adaptive spring physics, 24×24 pixel-art anime mascots, rectangular pixel launcher icon, and documentation—was **created 100% with the help of AI**.
+---
+
+## Overview
+
+AetherIsland turns the camera cutout area on Android 10–16 into a responsive, floating **Liquid Glass** pill for live music, calls, messages with quick reply, turn-by-turn navigation, timers, downloads, and hardware events. It uses modern geometric visuals, colorful themes, and **zero** network access.
 
 ---
 
-## Important Warnings
+## Key Features (`v1.0.0`)
+
+| Area | What's Included |
+| :--- | :--- |
+| **Liquid Glass Island** | Translucent frosted-glass overlay with specular edge borders, smooth spring morphing, detached circular satellite bubble for dual activities, and swipe-up dismissal. |
+| **Color Themes** | Switch live between **Material You** (Android 12+ wallpaper colors), **Aurora**, **Sunset**, **Mint**, and **Glass**. |
+| **Live Music Card** | Rounded album art with breathing `Palette` radial glow, 5-bar animated waveform, `basicMarquee()` track text, `MM:SS` scrubber, Favorite heart button, and `-10s` / `Prev` / `Play-Pause` / `Next` / `+10s` controls. |
+| **Messages & Calls** | Full-width notification header with glass action buttons (Mark Read, Open, Close), wrapped readable text body, inline `RemoteInput` quick-reply bar, and call controls. |
+| **Hardware & Navigation** | Live charging wattage, Bluetooth, ringer mode, screen recording, hotspot popups, turn-by-turn navigation arrows, `tnum` timers, and progress rings. |
+
+---
+
+## Release Roadmap
+
+```mermaid
+flowchart TD
+    V100["v1.0.0 · Foundation\nLiquid Glass Pill · 5 Themes\nFixed Message & Music Cards · Clean Tag Releases"]
+    V110["v1.1.0 · Polish & Blur\nReal RenderEffect Blur · Haptic Ticks\nCompact Lyrics Ticker"]
+    V120["v1.2.0 · Smart Context\nPer-App Accent Colors\nAuto-Hide in Landscape Video & Games"]
+    V130["v1.3.0 · Audio & Devices\nBluetooth Battery Ring Popups\nQuick Audio Output Switcher"]
+    V200["v2.0.0 · Studio\nInteractive Pill Layout Editor\nExportable Theme Presets · Backup/Restore"]
+
+    V100 --> V110 --> V120 --> V130 --> V200
+```
+
+See [ROADMAP.md](ROADMAP.md) for the exact goals and checklist for every release, and [CHANGELOG.md](CHANGELOG.md) for what changed in `v1.0.0`.
+
+---
+
+## Warnings & Permissions
 
 > [!WARNING]
-> **Experimental Open-Source Software:** AetherIsland is an experimental project. Test it thoroughly on your device before relying on it for daily notifications or calls.
+> **Experimental Software:** Test AetherIsland thoroughly on your device before relying on it for daily calls or urgent notifications.
 
 > [!IMPORTANT]
-> **Android 13–16 Restricted Settings:** When sideloading `app-debug.apk` outside the Play Store, Android blocks Accessibility and Notification Listener toggles by default. To unlock them:
+> **Android 13–16 Restricted Settings:** For sideloaded APKs, Android greys out Accessibility and Notification Listener toggles by default. To enable them:
 > 1. Open **System Settings → Apps → AetherIsland**
 > 2. Tap the **3-dot menu (`⋮`)** in the top-right corner
-> 3. Select **Allow restricted settings**
+> 3. Tap **Allow restricted settings**
 
-- **Accessibility Service (`TYPE_ACCESSIBILITY_OVERLAY`):** Used **only** to draw the Dynamic Island pill above the status bar and system UI. AetherIsland never reads screen content, logs keystrokes, or automates taps.
-- **100% Offline & Private:** Declares **zero `INTERNET` permission** in `AndroidManifest.xml`. No ads, no analytics, and no data ever leaves your device.
-- **Status Bar Fit & Notification Shade:** AetherIsland automatically measures your camera cutout to create an invisible status-bar barrier and leaves the top-edge and side status bar areas untouched so you can always pull down your notification panel.
-
----
-
-## Features
-
-| Category | Capabilities |
-| :--- | :--- |
-| **Apple-Style Dynamic Island** | Screen-adaptive expand/collapse springs, detached circular satellite bubble when 2 activities run simultaneously, and vertical swipe-up or tap-outside dismissal. |
-| **Adaptive Live Music Card** | Compact pill with rounded album art + 5-bar waveform; expanded card adapts to any phone width with `Palette` radial glow, `basicMarquee()`, interactive `MM:SS` scrubber, **Favorite (Heart)** toggle, and `-10s` / `Prev` / `Play-Pause` / `Next` / `+10s` controls. |
-| **4 Curated Themes** | Switch live between **Sunlit** (warm cream & terracotta), **Sakura** (blossom rose), **Matcha** (sage & gold), and **Obsidian** (dark mode). |
-| **24×24 Pixel-Art Anime Mascots** | Choose between **Hinata**, **Sakura**, and **Sora**—rendered subtly in the app background and featured in the 4-step onboarding & rectangular pixel launcher icon. |
-| **Live Activities** | Active calls (mute/speaker/hangup), notifications with inline `RemoteInput` quick-reply, turn-by-turn navigation, `tnum` timers/chronometers, progress rings, and hardware popups. |
+- **Accessibility Service (`TYPE_ACCESSIBILITY_OVERLAY`)** is used solely to render the pill above the status bar. It does not read screen content, log keystrokes, or automate taps.
+- **100% Offline:** Declares no `INTERNET` permission. No ads, no analytics, and no data leaves your device.
+- **Notification Shade Safe:** Keeps the top swipe strip and side status-bar areas clear so pulling down your notification panel always works.
 
 ---
 
-## Recent Bug Fixes & Improvements
-
-- **Fixed Notification Panel Pull-Down:** Narrowed the collapsed overlay window to the safe cutout corridor and offset `y` below the top swipe strip so SystemUI notification shade gestures work everywhere.
-- **Fixed Right-Edge Jump & Auto-Cutout Blink:** Disabled `windowAnimations`, added `Box(Modifier.fillMaxWidth())` top-center anchoring, and measured `DisplayCutout` once per attach.
-- **Fixed Music Controls & Added Favorite Button:** Eliminated expanded gesture conflicts blocking button/slider touches, added `AudioManager` media-key fallback, and added a spring-animated heart button (`setRating` / custom action + local state).
-- **Screen-Adaptive Sizing:** Expanded width/height and media card layout now scale dynamically via `LocalConfiguration` and `BoxWithConstraints`.
-
----
-
-## Modular Architecture
+## Architecture
 
 ```text
 app/src/main/java/com/aetherisland/app/
-├── data/datastore/          # DataStore Preferences (config, theme, mascot, onboarding)
+├── data/datastore/          # DataStore Preferences persistence
 ├── domain/
-│   ├── model/               # IslandState, IslandConfig, AppThemeId, AnimeMascotId, LiveActivity
+│   ├── model/               # Immutable IslandState, IslandConfig & LiveActivity models
 │   └── repository/          # Thread-safe StateFlow repository & priority arbitration
 ├── receiver/                # Battery, Bluetooth, Ringer & SystemEventReceiver
 ├── service/                 # AccessibilityService, NotificationListener & MediaSessionTracker
 └── ui/
-    ├── components/          # 24x24 pixel-art anime mascots (AetherMascot)
-    ├── overlay/             # Modular Dynamic Island UI & windowing
-    │   ├── OverlayWindowManager.kt
-    │   ├── SpringPhysics.kt
-    │   ├── WaveformVisualizer.kt
-    │   ├── DynamicIslandRoot.kt
-    │   ├── CompactIslandContent.kt
-    │   ├── ExpandedMediaCard.kt
-    │   └── ExpandedActivityCards.kt
+    ├── components/          # ModernHeroShapes (animated geometric prism canvas)
+    ├── overlay/             # DynamicIslandRoot, CompactIslandContent, ExpandedMediaCard, ExpandedActivityCards
     ├── screens/             # OnboardingScreen, PermissionsOnboarding, CalibrationScreen, AppFilterScreen
-    ├── theme/               # 4-theme Material 3 ColorSchemes
-    └── MainActivity.kt      # Responsive Material 3 dashboard with background mascot
+    ├── theme/               # Material You + Aurora, Sunset, Mint, and Glass themes
+    └── MainActivity.kt      # Single-activity Material 3 dashboard
 ```
 
 ---
 
-## Building & Contributing
+## Releases & Building
 
-- **Automated CI Releases:** Every push to `main` compiles `app-debug.apk` via GitHub Actions (`.github/workflows/release.yml`) and publishes it to GitHub Releases.
-- **Local Build:** Open in Android Studio (AGP `8.7.2`, Kotlin `2.0.21`, Gradle `8.9`, `compileSdk = 35`) and run `./gradlew assembleDebug`.
-- **Contributing:** See [CONTRIBUTING.md](CONTRIBUTING.md) for module guidelines and pull request checklists.
+- **Releases:** Official releases (starting with `v1.0.0`) are published **only** on `v*` git tags or manual `workflow_dispatch`. Routine pushes to `main` compile and upload CI artifacts without creating new releases.
+- **Local Build:** Open in Android Studio (AGP `8.7.2`, Kotlin `2.0.21`, Gradle `8.9`, `compileSdk = 35`) and run:
+  ```bash
+  ./gradlew assembleDebug
+  ```
+- **Contributing:** Read [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request.
 
-## License
+---
 
-Released under the [MIT License](LICENSE).
+## Note & License
+
+AetherIsland was created 100% with the help of AI. Released under the [MIT License](LICENSE).
