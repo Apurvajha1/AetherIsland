@@ -15,7 +15,7 @@ Fluid spring physics, live music controls, interactive dual-activity satellite b
 
 <br />
 
-<img src="assets/demo.gif" width="420" alt="AetherIsland Dynamic Island demo" />
+<img src="assets/aether-demo.gif" width="420" alt="AetherIsland Dynamic Island demo" />
 
 </div>
 
