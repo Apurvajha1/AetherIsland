@@ -73,7 +73,11 @@ private val AppleIslandBlack = Color(0xFF000000)
 private val AppleIslandRim = Color(0xFF202227)
 
 @Composable
-fun DynamicIslandRoot(state: IslandState) {
+fun DynamicIslandRoot(
+    state: IslandState,
+    visualExpanded: Boolean = state.mode == IslandMode.EXPANDED_CARD,
+    windowIsWide: Boolean = false
+) {
     if (state.mode == IslandMode.HIDDEN || state.primaryActivity == null) {
         return
     }
@@ -90,7 +94,7 @@ fun DynamicIslandRoot(state: IslandState) {
     val screenW = configuration.screenWidthDp.toFloat()
     val screenH = configuration.screenHeightDp.toFloat()
 
-    val isExpanded = state.mode == IslandMode.EXPANDED_CARD
+    val isExpanded = visualExpanded
     val isSplit = state.mode == IslandMode.SPLIT_DUAL_PILL && state.secondaryActivity != null
     val primary = state.primaryActivity
     val focusManager = LocalFocusManager.current
@@ -106,19 +110,20 @@ fun DynamicIslandRoot(state: IslandState) {
         config.compactWidthDp
     }
 
-    val expandedWidth = (screenW - 20f).coerceIn(310f, 404f).dp
-    val expandedMediaHeight = (screenH * 0.21f).coerceIn(174f, 198f).dp
+    val expandedWidth = (screenW - 20f).coerceIn(316f, 408f).dp
+    // Generous height so the 64.dp art + scrubber + 48.dp transport bar never clip on 360x804dp phones
+    val expandedMediaHeight = (screenH * 0.24f).coerceIn(194f, 214f).dp
 
     val targetWidth = if (isExpanded) expandedWidth else safeCompactWidth.dp
     val targetHeight = when {
-        !isExpanded -> config.compactHeightDp.dp
+        !isExpanded -> config.compactHeightDp.coerceAtLeast(34f).dp
         primary is LiveActivity.MediaPlayback -> expandedMediaHeight
-        primary is LiveActivity.NotificationAlert -> if (primary.directReply != null) 188.dp else 138.dp
-        primary is LiveActivity.ActiveCall -> 144.dp
-        else -> 132.dp
+        primary is LiveActivity.NotificationAlert -> if (primary.directReply != null) 196.dp else 144.dp
+        primary is LiveActivity.ActiveCall -> 150.dp
+        else -> 136.dp
     }
     val targetRadius = if (isExpanded) 38.dp else config.cornerRadiusDp.dp
-    val targetPaddingH = if (isExpanded) 18.dp else 11.dp
+    val targetPaddingH = if (isExpanded) 18.dp else 9.dp
     val targetPaddingV = if (isExpanded) 14.dp else 0.dp
 
     val widthSpec = if (isExpanded) SpringPhysics.ExpandWidthSpec else SpringPhysics.CollapseSizeSpec
@@ -129,6 +134,19 @@ fun DynamicIslandRoot(state: IslandState) {
     val animRadius by animateDpAsState(targetValue = targetRadius, animationSpec = widthSpec, label = "r")
     val animPaddingH by animateDpAsState(targetValue = targetPaddingH, animationSpec = widthSpec, label = "ph")
     val animPaddingV by animateDpAsState(targetValue = targetPaddingV, animationSpec = heightSpec, label = "pv")
+
+    // When the WindowManager canvas is MATCH_PARENT (x=0), smoothly shift the compact pill to match
+    // the exact cutout offset so there is zero horizontal jump at either end of the morph.
+    val compactShiftPx = if (windowIsWide && !isExpanded) {
+        (if (config.autoCenterCutout) state.cutoutCenterXOffsetPx else 0) + config.offsetX
+    } else {
+        0
+    }
+    val animShiftX by animateFloatAsState(
+        targetValue = compactShiftPx.toFloat(),
+        animationSpec = SpringPhysics.PillFloatSpec,
+        label = "shiftX"
+    )
 
     var isPressed by remember { mutableStateOf(false) }
     val pressScale by animateFloatAsState(
@@ -226,7 +244,7 @@ fun DynamicIslandRoot(state: IslandState) {
         }
 
     LaunchedEffect(state.mode) {
-        if (!isExpanded) {
+        if (state.mode != IslandMode.EXPANDED_CARD) {
             focusManager.clearFocus()
             IslandRepository.setInlineReplyFocused(false)
         }
@@ -249,7 +267,7 @@ fun DynamicIslandRoot(state: IslandState) {
             horizontalArrangement = Arrangement.Center,
             modifier = Modifier
                 .padding(top = 2.dp)
-                .offset { IntOffset(smoothDragX.roundToInt(), smoothDragY.roundToInt()) }
+                .offset { IntOffset((smoothDragX + animShiftX).roundToInt(), smoothDragY.roundToInt()) }
                 .graphicsLayer {
                     scaleX = pressScale
                     scaleY = pressScale
@@ -280,10 +298,10 @@ fun DynamicIslandRoot(state: IslandState) {
                 AnimatedContent(
                     targetState = isExpanded,
                     transitionSpec = {
-                        (fadeIn(tween(140, delayMillis = 25, easing = FastOutSlowInEasing)) +
-                            scaleIn(initialScale = 0.96f, animationSpec = tween(160, delayMillis = 25, easing = FastOutSlowInEasing))) togetherWith
-                            fadeOut(tween(38, easing = FastOutSlowInEasing))
+                        fadeIn(tween(150, delayMillis = 45, easing = FastOutSlowInEasing)) togetherWith
+                            fadeOut(tween(65, easing = FastOutSlowInEasing))
                     },
+                    contentAlignment = Alignment.Center,
                     label = "island_expand_state"
                 ) { expanded ->
                     if (expanded) {
@@ -324,7 +342,7 @@ fun DynamicIslandRoot(state: IslandState) {
                         Spacer(modifier = Modifier.width(6.dp))
                         Box(
                             modifier = Modifier
-                                .size(config.compactHeightDp.dp)
+                                .size(config.compactHeightDp.coerceAtLeast(34f).dp)
                                 .clip(CircleShape)
                                 .background(AppleIslandBlack)
                                 .border(0.75.dp, AppleIslandRim, CircleShape),

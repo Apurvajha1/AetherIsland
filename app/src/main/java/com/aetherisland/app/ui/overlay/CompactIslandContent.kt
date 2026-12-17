@@ -229,29 +229,26 @@ fun CompactPillContent(
             }
 
             is LiveActivity.HardwarePopup -> {
-                Box(
-                    modifier = Modifier.weight(1f),
-                    contentAlignment = Alignment.CenterStart
-                ) {
-                    Icon(
-                        imageVector = hardwareIcon(activity.eventType),
-                        contentDescription = null,
-                        tint = Color(activity.accentColor),
-                        modifier = Modifier.size(15.dp)
-                    )
-                }
-                Spacer(modifier = Modifier.width(cutoutGapDp))
+                Icon(
+                    imageVector = hardwareIcon(activity.eventType),
+                    contentDescription = null,
+                    tint = Color(activity.accentColor),
+                    modifier = Modifier.size(15.dp)
+                )
+                Spacer(modifier = Modifier.width(6.dp))
                 Box(
                     modifier = Modifier.weight(1f),
                     contentAlignment = Alignment.CenterEnd
                 ) {
                     Text(
-                        text = activity.batteryPercent?.let { "$it%" } ?: activity.title.take(6),
+                        text = activity.batteryPercent?.let { "$it%" } ?: activity.title,
                         style = TabularStyle,
                         color = Color(activity.accentColor),
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
-                        maxLines = 1
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
             }
