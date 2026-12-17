@@ -120,6 +120,19 @@ class MediaSessionTracker(
         }
     }
 
+    private fun extractLyricLine(metadata: MediaMetadata?, title: String, artist: String): String {
+        if (metadata == null) return ""
+        val subtitle = metadata.getString(MediaMetadata.METADATA_KEY_DISPLAY_SUBTITLE)?.trim().orEmpty()
+        if (subtitle.isNotEmpty() && !subtitle.equals(artist, ignoreCase = true) && !subtitle.equals(title, ignoreCase = true)) {
+            return subtitle
+        }
+        val description = metadata.getString(MediaMetadata.METADATA_KEY_DISPLAY_DESCRIPTION)?.trim().orEmpty()
+        if (description.isNotEmpty() && !description.equals(artist, ignoreCase = true) && !description.equals(title, ignoreCase = true)) {
+            return description
+        }
+        return ""
+    }
+
     private fun publishCurrentMedia() {
         val controller = activeController ?: run {
             IslandRepository.removeActivity(MEDIA_ACTIVITY_ID)
@@ -149,6 +162,7 @@ class MediaSessionTracker(
             ?: metadata?.getString(MediaMetadata.METADATA_KEY_ALBUM_ARTIST)
             ?: controller.packageName.substringAfterLast('.')
         val album = metadata?.getString(MediaMetadata.METADATA_KEY_ALBUM) ?: ""
+        val lyricLine = extractLyricLine(metadata, title, artist)
         val durationMs = metadata?.getLong(MediaMetadata.METADATA_KEY_DURATION)?.coerceAtLeast(0L) ?: 0L
         val positionMs = playbackState?.position?.coerceAtLeast(0L) ?: 0L
         val speed = playbackState?.playbackSpeed?.takeIf { it > 0f } ?: 1.0f
@@ -166,7 +180,7 @@ class MediaSessionTracker(
             if (artHash != lastArtHash) {
                 lastArtHash = artHash
                 extractPaletteColorsAsync(
-                    scaledArt, controller, title, artist, album,
+                    scaledArt, controller, title, artist, album, lyricLine,
                     isPlaying, isFav, positionMs, durationMs, speed, updateElapsed
                 )
             }
@@ -183,6 +197,7 @@ class MediaSessionTracker(
                 title = title,
                 artist = artist,
                 album = album,
+                lyricLine = lyricLine,
                 albumArt = scaledArt,
                 dominantColor = cachedDominantColor,
                 accentColor = cachedAccentColor,
@@ -205,6 +220,7 @@ class MediaSessionTracker(
         title: String,
         artist: String,
         album: String,
+        lyricLine: String,
         isPlaying: Boolean,
         isFavorite: Boolean,
         positionMs: Long,
@@ -233,6 +249,7 @@ class MediaSessionTracker(
                         title = title,
                         artist = artist,
                         album = album,
+                        lyricLine = lyricLine,
                         albumArt = bitmap,
                         dominantColor = cachedDominantColor,
                         accentColor = cachedAccentColor,

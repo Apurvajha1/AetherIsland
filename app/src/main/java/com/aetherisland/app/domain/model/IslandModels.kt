@@ -12,7 +12,7 @@ enum class AppThemeId(val displayName: String) {
     PRISM_AURORA("Aurora"),
     SUNSET_CORAL("Sunset"),
     OCEAN_MINT("Mint"),
-    LIQUID_GLASS("Glass")
+    LAVENDER_POP("Lavender")
 }
 
 enum class IslandMode {
@@ -58,6 +58,7 @@ sealed interface LiveActivity {
     val priority: Int
     val timestampMs: Long
 
+    // Priority 100: Calls ALWAYS take precedence over everything
     data class ActiveCall(
         override val id: String,
         override val packageName: String,
@@ -79,10 +80,11 @@ sealed interface LiveActivity {
         val contentIntent: PendingIntent? = null
     ) : LiveActivity
 
+    // Priority 92: Brief hardware popups (charging, Bluetooth, ringer)
     data class HardwarePopup(
         override val id: String,
         override val packageName: String = "android",
-        override val priority: Int = 95,
+        override val priority: Int = 92,
         override val timestampMs: Long = System.currentTimeMillis(),
         val eventType: SystemEventType,
         val title: String,
@@ -93,10 +95,11 @@ sealed interface LiveActivity {
         val expiresAtMs: Long = System.currentTimeMillis() + 3400L
     ) : LiveActivity
 
+    // Priority 88: Live turn-by-turn navigation
     data class Navigation(
         override val id: String,
         override val packageName: String,
-        override val priority: Int = 85,
+        override val priority: Int = 88,
         override val timestampMs: Long = System.currentTimeMillis(),
         val instruction: String,
         val distanceText: String,
@@ -106,31 +109,20 @@ sealed interface LiveActivity {
         val contentIntent: PendingIntent? = null
     ) : LiveActivity
 
-    data class TimerChronometer(
-        override val id: String,
-        override val packageName: String,
-        override val priority: Int = 80,
-        override val timestampMs: Long = System.currentTimeMillis(),
-        val title: String,
-        val subtitle: String = "",
-        val baseElapsedRealtimeMs: Long,
-        val isCountDown: Boolean = true,
-        val isPaused: Boolean = false,
-        val contentIntent: PendingIntent? = null
-    ) : LiveActivity
-
+    // Priority 82: Music ALWAYS shows over regular notifications, timers, & progress — never over calls
     data class MediaPlayback(
         override val id: String = "media_session_active",
         override val packageName: String,
-        override val priority: Int = 70,
+        override val priority: Int = 82,
         override val timestampMs: Long = System.currentTimeMillis(),
         val title: String,
         val artist: String,
         val album: String = "",
+        val lyricLine: String = "",
         val albumArt: Bitmap? = null,
         val dominantColor: Int = 0xFF6366F1.toInt(),
         val accentColor: Int = 0xFFEC4899.toInt(),
-        val surfaceTintColor: Int = 0xFF141328.toInt(),
+        val surfaceTintColor: Int = 0xFF1D1B38.toInt(),
         val isPlaying: Boolean = false,
         val isFavorite: Boolean = false,
         val positionMs: Long = 0L,
@@ -141,24 +133,25 @@ sealed interface LiveActivity {
         val contentIntent: PendingIntent? = null
     ) : LiveActivity
 
-    data class ProgressTask(
+    // Priority 76: Timers & countdowns
+    data class TimerChronometer(
         override val id: String,
         override val packageName: String,
-        override val priority: Int = 60,
+        override val priority: Int = 76,
         override val timestampMs: Long = System.currentTimeMillis(),
         val title: String,
         val subtitle: String = "",
-        val progress: Int = 0,
-        val maxProgress: Int = 100,
-        val isIndeterminate: Boolean = false,
-        val appIcon: Bitmap? = null,
+        val baseElapsedRealtimeMs: Long,
+        val isCountDown: Boolean = true,
+        val isPaused: Boolean = false,
         val contentIntent: PendingIntent? = null
     ) : LiveActivity
 
+    // Priority 68: Incoming messages & general notifications
     data class NotificationAlert(
         override val id: String,
         override val packageName: String,
-        override val priority: Int = 75,
+        override val priority: Int = 68,
         override val timestampMs: Long = System.currentTimeMillis(),
         val appName: String,
         val title: String,
@@ -171,14 +164,31 @@ sealed interface LiveActivity {
         val contentIntent: PendingIntent? = null,
         val accentColor: Int = 0xFF38BDF8.toInt()
     ) : LiveActivity
+
+    // Priority 55: Background downloads & progress tasks
+    data class ProgressTask(
+        override val id: String,
+        override val packageName: String,
+        override val priority: Int = 55,
+        override val timestampMs: Long = System.currentTimeMillis(),
+        val title: String,
+        val subtitle: String = "",
+        val progress: Int = 0,
+        val maxProgress: Int = 100,
+        val isIndeterminate: Boolean = false,
+        val appIcon: Bitmap? = null,
+        val contentIntent: PendingIntent? = null
+    ) : LiveActivity
 }
 
 @Immutable
 data class IslandConfig(
     val enabled: Boolean = true,
     val onboardingCompleted: Boolean = false,
-    val appTheme: AppThemeId = AppThemeId.PRISM_AURORA,
-    val islandGlassStyle: Boolean = true,
+    val appTheme: AppThemeId = AppThemeId.MATERIAL_YOU,
+    val hapticsEnabled: Boolean = true,
+    val blurEffectsEnabled: Boolean = true,
+    val autoHideLandscape: Boolean = false,
     val offsetX: Int = 0,
     val offsetY: Int = 6,
     val compactWidthDp: Float = 136f,

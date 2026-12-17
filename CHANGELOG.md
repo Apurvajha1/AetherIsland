@@ -1,25 +1,18 @@
 # Changelog
 
-All notable releases of **AetherIsland** are documented here.
-
-## [1.0.0] — 2026-12-17
-
-First clean official release.
+## [1.2.0] — 2026-12-17
 
 ### Added
-- **Liquid Glass Dynamic Island** with translucent frosted styling, specular gradient borders, and Apple-style detached circular satellite bubble for dual activities.
-- **5 Colorful Themes:** Material You (Android 12+ wallpaper colors), Aurora, Sunset, Mint, and Glass.
-- **Modern Geometric Artwork:** Replaced legacy character assets with GPU-accelerated `ModernHeroShapes` and a colorful overlapping glass app icon.
-- **Live Music Card:** Ambient `Palette` radial glow, animated 5-bar waveform, `basicMarquee()` track info, interactive `MM:SS` scrubber, Favorite heart toggle, and `-10s` / `Prev` / `Play-Pause` / `Next` / `+10s` controls.
-- **Modular Overlay Architecture:** Split overlay UI into `DynamicIslandRoot`, `CompactIslandContent`, `ExpandedMediaCard`, and `ExpandedActivityCards`.
-- **Clean Release Workflow:** GitHub Releases now publish only on `v*` tags or manual `workflow_dispatch`.
-- **Documentation:** Added `ROADMAP.md` with release flowchart and `CHANGELOG.md`.
+- **Live Material You Dynamic Island:** Wrapped the overlay inside `AetherIslandTheme` so changing themes (**Material You**, **Aurora**, **Sunset**, **Mint**, **Lavender**) recolors the pill live. Moved away from translucent glass to crisp, high-contrast tonal Material You surfaces.
+- **Starburst Music Card:** 12-lobe scalloped album art (`StarburstCookieShape`, `innerRadiusFraction = 0.78f`), optional Android 12+ `RenderEffect` blur halo, song title + compact lyric/artist ticker, Heart favorite button, Play/Pause pill, and `Prev` / scrubber / `Next` bottom row.
+- **One-Tap Preview Music & Test Popup:** Added **Preview Music** directly on the home screen to inspect and test the starburst music card and collapse animation immediately.
+- **Smart Priority Engine:** `Calls (100)` > `Hardware (92)` > `Navigation (88)` > `Music (82)` > `Timers (76)` > `Notifications (68)` > `Downloads (55)` plus a live Priority Order chip legend in `MainActivity.kt`.
+- **Polish Controls:** Added `Haptic Ticks`, `RenderEffect Blur Halo`, and `Auto-Hide in Landscape` toggles.
+- **Full-Bleed Organic Onboarding:** Flowing curved shapes framing every onboarding step behind the text.
 
 ### Fixed
-- Fixed expanded message notifications clipping at the top edge when opened.
-- Fixed notification panel pull-down being blocked by the collapsed overlay window.
-- Fixed horizontal right-edge jump when closing expanded cards.
-- Fixed auto-cutout blinking caused by repeated `DisplayCutout` inset recalculations.
-- Fixed expanded music button/slider taps being intercepted by outer drag gestures.
-- Fixed `GlassIconButton` trailing-lambda compilation error in `ExpandedActivityCards.kt`.
-- Removed all legacy anime/mascot code and references.
+- Fixed Dynamic Island collapse flicker by switching the overlay view to `View.LAYER_TYPE_NONE`, animating pill padding & border width with `animateDpAsState`, and extending the post-collapse resize delay.
+- Fixed music scrubber thumb clipping inside `ExpandedMediaCard.kt`.
+- Fixed expanded message notifications clipping at the top edge and replaced `GlassIconButton` with solid tonal `TonalIconButton`.
+- Removed duplicate `ROADMAP.md` so documentation stays in one clean `README.md` + `CHANGELOG.md`.
+- Bumped `versionName` to `1.2.0` (`versionCode = 3`).

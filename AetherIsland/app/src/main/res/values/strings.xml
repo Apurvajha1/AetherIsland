@@ -1,6 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<resources>
-    <string name="app_name">AetherIsland</string>
-    <string name="notification_listener_label">AetherIsland Live Activities</string>
-    <string name="accessibility_service_description">Renders the interactive Dynamic Island overlay above the status bar, handles cutout alignment, and enables tap, swipe, and inline reply gestures without collecting screen content.</string>
-</resources>

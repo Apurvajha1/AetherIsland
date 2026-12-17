@@ -74,24 +74,24 @@ private val OceanMintScheme = lightColorScheme(
     outline = Color(0xFFC5E1E3)
 )
 
-private val LiquidGlassScheme = darkColorScheme(
-    primary = Color(0xFF67E8F9),
-    onPrimary = Color(0xFF05242B),
-    primaryContainer = Color(0xFF163240),
-    onPrimaryContainer = Color(0xFFCFFAFE),
-    secondary = Color(0xFFA78BFA),
-    onSecondary = Color(0xFF1F1147),
-    secondaryContainer = Color(0xFF282047),
-    onSecondaryContainer = Color(0xFFEDE9FE),
-    tertiary = Color(0xFF34D399),
-    onTertiary = Color(0xFF052E1F),
-    background = Color(0xFF07090F),
-    onBackground = Color(0xFFF8FAFC),
-    surface = Color(0xFF111622),
-    onSurface = Color(0xFFF8FAFC),
-    surfaceVariant = Color(0xFF1B2335),
-    onSurfaceVariant = Color(0xFFCBD5E1),
-    outline = Color(0xFF3A455C)
+private val LavenderPopScheme = lightColorScheme(
+    primary = Color(0xFF7C3AED),
+    onPrimary = Color(0xFFFFFFFF),
+    primaryContainer = Color(0xFFEDE9FE),
+    onPrimaryContainer = Color(0xFF3B0764),
+    secondary = Color(0xFFEC4899),
+    onSecondary = Color(0xFFFFFFFF),
+    secondaryContainer = Color(0xFFFCE7F3),
+    onSecondaryContainer = Color(0xFF831843),
+    tertiary = Color(0xFF14B8A6),
+    onTertiary = Color(0xFFFFFFFF),
+    background = Color(0xFFFAF7FF),
+    onBackground = Color(0xFF1D152E),
+    surface = Color(0xFFFFFFFF),
+    onSurface = Color(0xFF1D152E),
+    surfaceVariant = Color(0xFFF1EBFE),
+    onSurfaceVariant = Color(0xFF564B70),
+    outline = Color(0xFFDCD0F7)
 )
 
 private val AetherShapes = Shapes(
@@ -113,13 +113,13 @@ fun schemeFor(themeId: AppThemeId): ColorScheme {
         AppThemeId.PRISM_AURORA -> PrismAuroraScheme
         AppThemeId.SUNSET_CORAL -> SunsetCoralScheme
         AppThemeId.OCEAN_MINT -> OceanMintScheme
-        AppThemeId.LIQUID_GLASS -> LiquidGlassScheme
+        AppThemeId.LAVENDER_POP -> LavenderPopScheme
     }
 }
 
 @Composable
 fun AetherIslandTheme(
-    themeId: AppThemeId = AppThemeId.PRISM_AURORA,
+    themeId: AppThemeId = AppThemeId.MATERIAL_YOU,
     content: @Composable () -> Unit
 ) {
     MaterialTheme(

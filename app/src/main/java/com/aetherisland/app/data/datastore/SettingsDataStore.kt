@@ -23,7 +23,9 @@ class SettingsDataStore(private val context: Context) {
         val ENABLED = booleanPreferencesKey("island_enabled")
         val ONBOARDING_COMPLETED = booleanPreferencesKey("onboarding_completed")
         val APP_THEME = stringPreferencesKey("app_theme")
-        val ISLAND_GLASS_STYLE = booleanPreferencesKey("island_glass_style")
+        val HAPTICS_ENABLED = booleanPreferencesKey("haptics_enabled")
+        val BLUR_EFFECTS_ENABLED = booleanPreferencesKey("blur_effects_enabled")
+        val AUTO_HIDE_LANDSCAPE = booleanPreferencesKey("auto_hide_landscape")
         val OFFSET_X = intPreferencesKey("offset_x")
         val OFFSET_Y = intPreferencesKey("offset_y")
         val COMPACT_WIDTH_DP = floatPreferencesKey("compact_width_dp")
@@ -44,14 +46,16 @@ class SettingsDataStore(private val context: Context) {
     }
 
     private fun parseTheme(raw: String?): AppThemeId =
-        AppThemeId.entries.firstOrNull { it.name == raw } ?: AppThemeId.PRISM_AURORA
+        AppThemeId.entries.firstOrNull { it.name == raw } ?: AppThemeId.MATERIAL_YOU
 
     val configFlow: Flow<IslandConfig> = context.aetherDataStore.data.map { prefs ->
         IslandConfig(
             enabled = prefs[Keys.ENABLED] ?: true,
             onboardingCompleted = prefs[Keys.ONBOARDING_COMPLETED] ?: false,
             appTheme = parseTheme(prefs[Keys.APP_THEME]),
-            islandGlassStyle = prefs[Keys.ISLAND_GLASS_STYLE] ?: true,
+            hapticsEnabled = prefs[Keys.HAPTICS_ENABLED] ?: true,
+            blurEffectsEnabled = prefs[Keys.BLUR_EFFECTS_ENABLED] ?: true,
+            autoHideLandscape = prefs[Keys.AUTO_HIDE_LANDSCAPE] ?: false,
             offsetX = prefs[Keys.OFFSET_X] ?: 0,
             offsetY = prefs[Keys.OFFSET_Y] ?: 6,
             compactWidthDp = prefs[Keys.COMPACT_WIDTH_DP] ?: 136f,
@@ -78,7 +82,9 @@ class SettingsDataStore(private val context: Context) {
                 enabled = prefs[Keys.ENABLED] ?: true,
                 onboardingCompleted = prefs[Keys.ONBOARDING_COMPLETED] ?: false,
                 appTheme = parseTheme(prefs[Keys.APP_THEME]),
-                islandGlassStyle = prefs[Keys.ISLAND_GLASS_STYLE] ?: true,
+                hapticsEnabled = prefs[Keys.HAPTICS_ENABLED] ?: true,
+                blurEffectsEnabled = prefs[Keys.BLUR_EFFECTS_ENABLED] ?: true,
+                autoHideLandscape = prefs[Keys.AUTO_HIDE_LANDSCAPE] ?: false,
                 offsetX = prefs[Keys.OFFSET_X] ?: 0,
                 offsetY = prefs[Keys.OFFSET_Y] ?: 6,
                 compactWidthDp = prefs[Keys.COMPACT_WIDTH_DP] ?: 136f,
@@ -101,7 +107,9 @@ class SettingsDataStore(private val context: Context) {
             prefs[Keys.ENABLED] = next.enabled
             prefs[Keys.ONBOARDING_COMPLETED] = next.onboardingCompleted
             prefs[Keys.APP_THEME] = next.appTheme.name
-            prefs[Keys.ISLAND_GLASS_STYLE] = next.islandGlassStyle
+            prefs[Keys.HAPTICS_ENABLED] = next.hapticsEnabled
+            prefs[Keys.BLUR_EFFECTS_ENABLED] = next.blurEffectsEnabled
+            prefs[Keys.AUTO_HIDE_LANDSCAPE] = next.autoHideLandscape
             prefs[Keys.OFFSET_X] = next.offsetX
             prefs[Keys.OFFSET_Y] = next.offsetY
             prefs[Keys.COMPACT_WIDTH_DP] = next.compactWidthDp

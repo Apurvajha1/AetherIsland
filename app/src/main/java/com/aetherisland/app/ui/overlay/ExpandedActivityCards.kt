@@ -91,7 +91,7 @@ fun ExpandedCallContent(call: LiveActivity.ActiveCall, onClose: () -> Unit) {
                 Text(call.callerName, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(call.statusText, color = Color(0xFF86EFAC), fontSize = 12.sp, maxLines = 1)
             }
-            GlassIconButton(Icons.Rounded.Close, "Collapse", onClick = onClose)
+            TonalIconButton(Icons.Rounded.Close, "Collapse", onClick = onClose)
         }
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -169,20 +169,20 @@ fun ExpandedNotificationContent(alert: LiveActivity.NotificationAlert, onClose: 
                 modifier = Modifier.weight(1f)
             )
             if (alert.markReadIntent != null) {
-                GlassIconButton(Icons.Rounded.Check, "Mark read", tint = Color(0xFF4ADE80)) {
+                TonalIconButton(Icons.Rounded.Check, "Mark read", tint = Color(0xFF4ADE80)) {
                     try { alert.markReadIntent.send() } catch (_: Exception) {}
                     IslandRepository.removeActivity(alert.id)
                 }
                 Spacer(modifier = Modifier.width(6.dp))
             }
             if (alert.contentIntent != null) {
-                GlassIconButton(Icons.AutoMirrored.Rounded.OpenInNew, "Open") {
+                TonalIconButton(Icons.AutoMirrored.Rounded.OpenInNew, "Open") {
                     try { alert.contentIntent.send() } catch (_: Exception) {}
                     onClose()
                 }
                 Spacer(modifier = Modifier.width(6.dp))
             }
-            GlassIconButton(Icons.Rounded.Close, "Collapse", onClick = onClose)
+            TonalIconButton(Icons.Rounded.Close, "Collapse", onClick = onClose)
         }
 
         // Full-width message body — centered nicely and never clipped at the top
@@ -296,7 +296,7 @@ fun ExpandedNavigationContent(nav: LiveActivity.Navigation, onClose: () -> Unit)
                 Text(nav.distanceText, color = Color(0xFF38BDF8), fontSize = 16.sp, fontWeight = FontWeight.Bold)
                 Text(nav.instruction, color = Color.White, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
-            GlassIconButton(Icons.Rounded.Close, "Collapse", onClick = onClose)
+            TonalIconButton(Icons.Rounded.Close, "Collapse", onClick = onClose)
         }
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text(nav.appName, color = Color.White.copy(alpha = 0.65f), fontSize = 12.sp)
@@ -328,7 +328,7 @@ fun ExpandedTimerContent(timer: LiveActivity.TimerChronometer, onClose: () -> Un
             }
             CompactTimerText(timer)
             Spacer(modifier = Modifier.width(8.dp))
-            GlassIconButton(Icons.Rounded.Close, "Collapse", onClick = onClose)
+            TonalIconButton(Icons.Rounded.Close, "Collapse", onClick = onClose)
         }
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
             Text(
@@ -362,7 +362,7 @@ fun ExpandedProgressContent(task: LiveActivity.ProgressTask, onClose: () -> Unit
             }
             Text("${(fraction * 100).toInt()}%", style = TabularStyle, color = Color(0xFF38BDF8), fontSize = 14.sp, fontWeight = FontWeight.Bold)
             Spacer(modifier = Modifier.width(8.dp))
-            GlassIconButton(Icons.Rounded.Close, "Collapse", onClick = onClose)
+            TonalIconButton(Icons.Rounded.Close, "Collapse", onClick = onClose)
         }
         LinearProgressIndicator(
             progress = { fraction },
@@ -397,23 +397,22 @@ fun ExpandedHardwareContent(popup: LiveActivity.HardwarePopup, onClose: () -> Un
             Text("${popup.batteryPercent}%", style = TabularStyle, color = Color(popup.accentColor), fontSize = 18.sp, fontWeight = FontWeight.Bold)
             Spacer(modifier = Modifier.width(8.dp))
         }
-        GlassIconButton(Icons.Rounded.Close, "Collapse", onClick = onClose)
+        TonalIconButton(Icons.Rounded.Close, "Collapse", onClick = onClose)
     }
 }
 
 @Composable
-private fun GlassIconButton(
+private fun TonalIconButton(
     icon: ImageVector,
     contentDescription: String,
-    tint: Color = Color.White.copy(alpha = 0.82f),
+    tint: Color = Color.White.copy(alpha = 0.92f),
     onClick: () -> Unit
 ) {
     Box(
         modifier = Modifier
-            .size(28.dp)
+            .size(30.dp)
             .clip(CircleShape)
-            .background(Color.White.copy(alpha = 0.11f))
-            .border(0.7.dp, Color.White.copy(alpha = 0.18f), CircleShape)
+            .background(Color.White.copy(alpha = 0.18f))
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center
     ) {

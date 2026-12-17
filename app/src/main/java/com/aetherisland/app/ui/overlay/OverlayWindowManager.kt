@@ -20,6 +20,7 @@ import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import com.aetherisland.app.domain.model.IslandMode
 import com.aetherisland.app.domain.repository.IslandRepository
 import com.aetherisland.app.service.ServiceLifecycleOwner
+import com.aetherisland.app.ui.theme.AetherIslandTheme
 import kotlinx.coroutines.delay
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -76,7 +77,9 @@ class OverlayWindowManager(
         }
 
         val composeView = ComposeView(context).apply {
-            setLayerType(View.LAYER_TYPE_HARDWARE, null)
+            // Do NOT force View.LAYER_TYPE_HARDWARE on a resizing WindowManager overlay;
+            // it reallocates an offscreen buffer on every updateViewLayout and flashes on collapse.
+            setLayerType(View.LAYER_TYPE_NONE, null)
             setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnDetachedFromWindow)
             setViewTreeLifecycleOwner(lifecycleOwner)
             setViewTreeViewModelStoreOwner(lifecycleOwner)
@@ -125,7 +128,7 @@ class OverlayWindowManager(
                     }
 
                     if (!isExpanded && lastExpandedBounds == true) {
-                        delay(450L)
+                        delay(520L)
                     }
 
                     val safeWidth = if (islandState.config.autoCenterCutout) {
@@ -148,7 +151,10 @@ class OverlayWindowManager(
                     )
                 }
 
-                DynamicIslandRoot(state = islandState)
+                // Wrap overlay inside AetherIslandTheme so Material You & color theme changes apply live!
+                AetherIslandTheme(themeId = islandState.config.appTheme) {
+                    DynamicIslandRoot(state = islandState)
+                }
             }
         }
 
@@ -218,14 +224,13 @@ class OverlayWindowManager(
         val screenW = screenWidthDp()
         val screenH = screenHeightDp()
         val expandedW = (screenW - 16f).coerceIn(308f, 412f)
-        val expandedH = (screenH * 0.27f).coerceIn(216f, 260f)
+        val expandedH = (screenH * 0.28f).coerceIn(220f, 268f)
 
         val compactWindowW = if (isSplit) compactWidthDp + compactHeightDp + 16f else compactWidthDp + 12f
         val targetWidthPx = if (isExpanded) dpToPx(expandedW) else dpToPx(compactWindowW)
         val targetHeightPx = if (isExpanded) dpToPx(expandedH) else dpToPx(compactHeightDp + 10f)
 
         val targetX = (if (autoCenter) cutoutOffsetX else 0) + configOffsetX
-        // Keep top 8px clear so notification panel pull-down always works
         val targetY = configOffsetY.coerceAtLeast(8)
 
         val boundsChanged = params.width != targetWidthPx || params.height != targetHeightPx

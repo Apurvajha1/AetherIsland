@@ -13,10 +13,10 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -32,6 +32,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.BlurOn
 import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.Call
 import androidx.compose.material.icons.rounded.CheckCircle
@@ -39,9 +40,11 @@ import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Navigation
 import androidx.compose.material.icons.rounded.NotificationsActive
+import androidx.compose.material.icons.rounded.ScreenRotation
 import androidx.compose.material.icons.rounded.Security
 import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material.icons.rounded.Vibration
 import androidx.compose.material.icons.rounded.ViewCarousel
 import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.CardDefaults
@@ -53,6 +56,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -138,10 +142,8 @@ private fun AetherIslandAppRoot() {
 @Composable
 private fun AetherIslandMainScaffold(onReplayOnboarding: () -> Unit) {
     var selectedTab by remember { mutableIntStateOf(0) }
-    val islandState by IslandRepository.state.collectAsState()
 
     Box(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-        // Subtle modern geometric color glow in the background
         ModernHeroShapes(
             primaryColor = MaterialTheme.colorScheme.primary,
             secondaryColor = MaterialTheme.colorScheme.secondary,
@@ -153,62 +155,62 @@ private fun AetherIslandMainScaffold(onReplayOnboarding: () -> Unit) {
                 .padding(top = 12.dp, end = 0.dp)
         )
 
-    Scaffold(
-        containerColor = androidx.compose.ui.graphics.Color.Transparent,
-        bottomBar = {
-            NavigationBar(
-                containerColor = MaterialTheme.colorScheme.surface,
-                tonalElevation = 3.dp
-            ) {
-                NavigationBarItem(
-                    selected = selectedTab == 0,
-                    onClick = { selectedTab = 0 },
-                    icon = { Icon(Icons.Rounded.Home, null) },
-                    label = { Text("Modules") }
-                )
-                NavigationBarItem(
-                    selected = selectedTab == 1,
-                    onClick = { selectedTab = 1 },
-                    icon = { Icon(Icons.Rounded.Security, null) },
-                    label = { Text("Setup") }
-                )
-                NavigationBarItem(
-                    selected = selectedTab == 2,
-                    onClick = { selectedTab = 2 },
-                    icon = { Icon(Icons.Rounded.Tune, null) },
-                    label = { Text("Calibrate") }
-                )
-                NavigationBarItem(
-                    selected = selectedTab == 3,
-                    onClick = { selectedTab = 3 },
-                    icon = { Icon(Icons.Rounded.Apps, null) },
-                    label = { Text("Apps") }
-                )
-            }
-        }
-    ) { padding ->
-        Box(modifier = Modifier.fillMaxSize().padding(padding)) {
-            AnimatedContent(
-                targetState = selectedTab,
-                transitionSpec = {
-                    (fadeIn(spring(stiffness = Spring.StiffnessMediumLow)) +
-                        scaleIn(initialScale = 0.97f, animationSpec = spring(stiffness = Spring.StiffnessMediumLow)))
-                        .togetherWith(fadeOut(spring(stiffness = Spring.StiffnessMedium)))
-                },
-                label = "tab_transition"
-            ) { tab ->
-                when (tab) {
-                    0 -> ModulesHomeScreen(
-                        onOpenSetup = { selectedTab = 1 },
-                        onReplayOnboarding = onReplayOnboarding
+        Scaffold(
+            containerColor = Color.Transparent,
+            bottomBar = {
+                NavigationBar(
+                    containerColor = MaterialTheme.colorScheme.surface,
+                    tonalElevation = 3.dp
+                ) {
+                    NavigationBarItem(
+                        selected = selectedTab == 0,
+                        onClick = { selectedTab = 0 },
+                        icon = { Icon(Icons.Rounded.Home, null) },
+                        label = { Text("Modules") }
                     )
-                    1 -> PermissionsOnboardingScreen()
-                    2 -> CalibrationScreen()
-                    3 -> AppFilterScreen()
+                    NavigationBarItem(
+                        selected = selectedTab == 1,
+                        onClick = { selectedTab = 1 },
+                        icon = { Icon(Icons.Rounded.Security, null) },
+                        label = { Text("Setup") }
+                    )
+                    NavigationBarItem(
+                        selected = selectedTab == 2,
+                        onClick = { selectedTab = 2 },
+                        icon = { Icon(Icons.Rounded.Tune, null) },
+                        label = { Text("Calibrate") }
+                    )
+                    NavigationBarItem(
+                        selected = selectedTab == 3,
+                        onClick = { selectedTab = 3 },
+                        icon = { Icon(Icons.Rounded.Apps, null) },
+                        label = { Text("Apps") }
+                    )
+                }
+            }
+        ) { padding ->
+            Box(modifier = Modifier.fillMaxSize().padding(padding)) {
+                AnimatedContent(
+                    targetState = selectedTab,
+                    transitionSpec = {
+                        (fadeIn(spring(stiffness = Spring.StiffnessMediumLow)) +
+                            scaleIn(initialScale = 0.97f, animationSpec = spring(stiffness = Spring.StiffnessMediumLow)))
+                            .togetherWith(fadeOut(spring(stiffness = Spring.StiffnessMedium)))
+                    },
+                    label = "tab_transition"
+                ) { tab ->
+                    when (tab) {
+                        0 -> ModulesHomeScreen(
+                            onOpenSetup = { selectedTab = 1 },
+                            onReplayOnboarding = onReplayOnboarding
+                        )
+                        1 -> PermissionsOnboardingScreen()
+                        2 -> CalibrationScreen()
+                        3 -> AppFilterScreen()
+                    }
                 }
             }
         }
-    }
     }
 }
 
@@ -305,11 +307,32 @@ private fun ModulesHomeScreen(
                     FilledTonalButton(
                         onClick = {
                             IslandRepository.upsertActivity(
+                                LiveActivity.MediaPlayback(
+                                    id = "demo_music_preview",
+                                    packageName = context.packageName,
+                                    title = "AetherWave",
+                                    artist = "Material You v1.2",
+                                    lyricLine = "Starburst art · 120Hz springs",
+                                    isPlaying = true,
+                                    positionMs = 42_000L,
+                                    durationMs = 198_000L,
+                                    lastPositionUpdateElapsedMs = android.os.SystemClock.elapsedRealtime()
+                                )
+                            )
+                            IslandRepository.setExpanded(true)
+                        },
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text("Preview Music")
+                    }
+                    FilledTonalButton(
+                        onClick = {
+                            IslandRepository.upsertActivity(
                                 LiveActivity.HardwarePopup(
                                     id = "demo_test",
                                     eventType = SystemEventType.CHARGING_CONNECTED,
-                                    title = "AetherIsland",
-                                    subtitle = "120Hz Spring Physics",
+                                    title = "AetherIsland v1.2",
+                                    subtitle = "Material You · 120Hz",
                                     batteryPercent = 100,
                                     expiresAtMs = System.currentTimeMillis() + 3500L
                                 )
@@ -317,14 +340,14 @@ private fun ModulesHomeScreen(
                         },
                         modifier = Modifier.weight(1f)
                     ) {
-                        Text("Test Island")
+                        Text("Test Popup")
                     }
                 }
             }
         }
 
         ElevatedCard(
-            colors = CardDefaults.elevatedCardColors(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f)),
+            colors = CardDefaults.elevatedCardColors(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f)),
             shape = RoundedCornerShape(24.dp)
         ) {
             Column(
@@ -344,23 +367,45 @@ private fun ModulesHomeScreen(
                         )
                     }
                 }
+            }
+        }
+
+        ElevatedCard(
+            colors = CardDefaults.elevatedCardColors(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f)),
+            shape = RoundedCornerShape(24.dp)
+        ) {
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text("Priority Order", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleSmall)
+                Text(
+                    text = "Calls always take top priority. Music stays above notifications and progress bars.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
+                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text("Apple Liquid Glass Pill", fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium)
-                        Text(
-                            "Translucent frosted glass with specular border highlights",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                    listOf("Calls", "Hardware", "Nav", "Music", "Timers", "Alerts", "Downloads").forEachIndexed { idx, label ->
+                        Surface(
+                            color = if (idx == 0) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
+                            shape = RoundedCornerShape(50)
+                        ) {
+                            Text(
+                                text = label,
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = if (idx == 0 || idx == 3) FontWeight.Bold else FontWeight.Medium,
+                                color = if (idx == 0) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                            )
+                        }
+                        if (idx < 6) {
+                            Text(">", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
                     }
-                    Switch(
-                        checked = config.islandGlassStyle,
-                        onCheckedChange = { v -> scope.launch { dataStore.updateConfig { it.copy(islandGlassStyle = v) } } }
-                    )
                 }
             }
         }
@@ -382,9 +427,33 @@ private fun ModulesHomeScreen(
         )
 
         FeatureToggleRow(
+            icon = Icons.Rounded.Vibration,
+            title = "Haptic Ticks",
+            subtitle = "Subtle tactile ticks when expanding, collapsing, or toggling favorites",
+            checked = config.hapticsEnabled,
+            onToggle = { v -> scope.launch { dataStore.updateConfig { it.copy(hapticsEnabled = v) } } }
+        )
+
+        FeatureToggleRow(
+            icon = Icons.Rounded.BlurOn,
+            title = "RenderEffect Blur Halo",
+            subtitle = "Soft Android 12+ album-art blur glow inside the expanded music card",
+            checked = config.blurEffectsEnabled,
+            onToggle = { v -> scope.launch { dataStore.updateConfig { it.copy(blurEffectsEnabled = v) } } }
+        )
+
+        FeatureToggleRow(
+            icon = Icons.Rounded.ScreenRotation,
+            title = "Auto-Hide in Landscape",
+            subtitle = "Automatically hides the pill during fullscreen video or gaming",
+            checked = config.autoHideLandscape,
+            onToggle = { v -> scope.launch { dataStore.updateConfig { it.copy(autoHideLandscape = v) } } }
+        )
+
+        FeatureToggleRow(
             icon = Icons.Rounded.MusicNote,
-            title = "Live Media & Waveform",
-            subtitle = "Palette tinting, 5-bar waveform, live scrub & timestamps",
+            title = "Live Media & Lyrics Ticker",
+            subtitle = "Starburst art, favorite heart, scrubber, and compact lyric/artist line",
             checked = config.enableMedia,
             onToggle = { v -> scope.launch { dataStore.updateConfig { it.copy(enableMedia = v) } } }
         )
@@ -392,7 +461,7 @@ private fun ModulesHomeScreen(
         FeatureToggleRow(
             icon = Icons.Rounded.Call,
             title = "Calls & Chronometer",
-            subtitle = "Incoming/ongoing call controls and live MM:SS duration",
+            subtitle = "Highest-priority call controls with live MM:SS duration",
             checked = config.enableCalls,
             onToggle = { v -> scope.launch { dataStore.updateConfig { it.copy(enableCalls = v) } } }
         )
@@ -441,7 +510,7 @@ private fun ModulesHomeScreen(
                 Icon(Icons.Rounded.AutoAwesome, null, tint = MaterialTheme.colorScheme.secondary)
                 Spacer(modifier = Modifier.width(10.dp))
                 Text(
-                    text = "100% On-Device · Zero ads · Open Source",
+                    text = "v1.2.0 (Build 3) · 100% On-Device · Zero ads",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
