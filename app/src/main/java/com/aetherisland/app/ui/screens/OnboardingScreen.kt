@@ -473,7 +473,7 @@ private fun LiveOnboardingIslandPreview(step: Int) {
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Icon(Icons.Rounded.MusicNote, null, tint = Color(0xFFBF5AF2), modifier = Modifier.size(18.dp))
-                    WaveformVisualizer(true, false, Color(0xFFBF5AF2), Color(0xFFFF375F), 24.dp, 14.dp)
+                    WaveformVisualizer(isPlaying = true, animationsFrozen = false, tintColor = Color(0xFFBF5AF2), accentColor = Color(0xFFFF375F), width = 24.dp, height = 14.dp)
                 }
                 1 -> Row(
                     modifier = Modifier.fillMaxWidth(),
