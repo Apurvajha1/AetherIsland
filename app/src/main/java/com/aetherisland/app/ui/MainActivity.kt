@@ -16,6 +16,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -66,21 +67,20 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.lifecycleScope
 import com.aetherisland.app.data.datastore.SettingsDataStore
-import com.aetherisland.app.domain.model.AnimeMascotId
 import com.aetherisland.app.domain.model.AppThemeId
 import com.aetherisland.app.domain.model.LiveActivity
 import com.aetherisland.app.domain.model.SystemEventType
 import com.aetherisland.app.domain.repository.IslandRepository
 import com.aetherisland.app.service.IslandAccessibilityService
 import com.aetherisland.app.service.IslandNotificationListener
-import com.aetherisland.app.ui.components.AetherMascot
-import com.aetherisland.app.ui.components.MascotMood
+import com.aetherisland.app.ui.components.ModernHeroShapes
 import com.aetherisland.app.ui.screens.AppFilterScreen
 import com.aetherisland.app.ui.screens.CalibrationScreen
 import com.aetherisland.app.ui.screens.OnboardingScreen
@@ -141,15 +141,16 @@ private fun AetherIslandMainScaffold(onReplayOnboarding: () -> Unit) {
     val islandState by IslandRepository.state.collectAsState()
 
     Box(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-        // Subtle pixel-art anime girl in the background
-        AetherMascot(
-            mood = MascotMood.WAVING,
-            mascotId = islandState.config.mascotId,
-            size = 260.dp,
+        // Subtle modern geometric color glow in the background
+        ModernHeroShapes(
+            primaryColor = MaterialTheme.colorScheme.primary,
+            secondaryColor = MaterialTheme.colorScheme.secondary,
+            tertiaryColor = MaterialTheme.colorScheme.tertiary,
+            size = 280.dp,
             alpha = 0.16f,
             modifier = Modifier
-                .align(Alignment.BottomEnd)
-                .padding(end = 4.dp, bottom = 76.dp)
+                .align(Alignment.TopEnd)
+                .padding(top = 12.dp, end = 0.dp)
         )
 
     Scaffold(
@@ -266,10 +267,11 @@ private fun ModulesHomeScreen(
         ) {
             Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    AetherMascot(
-                        mood = if (allReady) MascotMood.SHIELD else MascotMood.WARNING,
-                        mascotId = config.mascotId,
-                        size = 54.dp
+                    ModernHeroShapes(
+                        primaryColor = if (allReady) MaterialTheme.colorScheme.primary else Color(0xFFF59E0B),
+                        secondaryColor = MaterialTheme.colorScheme.secondary,
+                        tertiaryColor = MaterialTheme.colorScheme.tertiary,
+                        size = 52.dp
                     )
                     Spacer(modifier = Modifier.width(12.dp))
                     Column(modifier = Modifier.weight(1f)) {
@@ -323,32 +325,42 @@ private fun ModulesHomeScreen(
 
         ElevatedCard(
             colors = CardDefaults.elevatedCardColors(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f)),
-            shape = RoundedCornerShape(22.dp)
+            shape = RoundedCornerShape(24.dp)
         ) {
             Column(
                 modifier = Modifier.fillMaxWidth().padding(14.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Text("Theme & Companion", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleSmall)
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("Color Theme", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleSmall)
+                Row(
+                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
                     AppThemeId.entries.forEach { t ->
                         FilterChip(
                             selected = config.appTheme == t,
                             onClick = { scope.launch { dataStore.updateConfig { it.copy(appTheme = t) } } },
-                            label = { Text(t.displayName, maxLines = 1) },
-                            modifier = Modifier.weight(1f)
+                            label = { Text(t.displayName, maxLines = 1) }
                         )
                     }
                 }
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    AnimeMascotId.entries.forEach { m ->
-                        FilterChip(
-                            selected = config.mascotId == m,
-                            onClick = { scope.launch { dataStore.updateConfig { it.copy(mascotId = m) } } },
-                            label = { Text(m.displayName, maxLines = 1) },
-                            modifier = Modifier.weight(1f)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("Apple Liquid Glass Pill", fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium)
+                        Text(
+                            "Translucent frosted glass with specular border highlights",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
+                    Switch(
+                        checked = config.islandGlassStyle,
+                        onCheckedChange = { v -> scope.launch { dataStore.updateConfig { it.copy(islandGlassStyle = v) } } }
+                    )
                 }
             }
         }

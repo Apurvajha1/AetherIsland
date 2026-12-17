@@ -51,6 +51,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.asImageBitmap
@@ -72,26 +73,25 @@ import com.aetherisland.app.service.IslandNotificationListener
 fun ExpandedCallContent(call: LiveActivity.ActiveCall, onClose: () -> Unit) {
     Column(
         modifier = Modifier.fillMaxSize(),
-        verticalArrangement = Arrangement.SpaceBetween
+        verticalArrangement = Arrangement.SpaceEvenly
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
             Box(
                 modifier = Modifier
                     .size(46.dp)
                     .clip(CircleShape)
-                    .background(Color(0xFF22C55E).copy(alpha = 0.2f)),
+                    .background(Color(0xFF22C55E).copy(alpha = 0.22f))
+                    .border(1.dp, Color(0xFF22C55E).copy(alpha = 0.45f), CircleShape),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(Icons.Rounded.Call, contentDescription = null, tint = Color(0xFF22C55E), modifier = Modifier.size(24.dp))
+                Icon(Icons.Rounded.Call, contentDescription = null, tint = Color(0xFF4ADE80), modifier = Modifier.size(24.dp))
             }
             Spacer(modifier = Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(call.callerName, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(call.statusText, color = Color(0xFF86EFAC), fontSize = 12.sp, maxLines = 1)
             }
-            IconButton(onClick = onClose, modifier = Modifier.size(28.dp)) {
-                Icon(Icons.Rounded.Close, contentDescription = "Collapse", tint = Color.White.copy(alpha = 0.7f), modifier = Modifier.size(16.dp))
-            }
+            GlassIconButton(Icons.Rounded.Close, "Collapse", onClose)
         }
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -127,75 +127,108 @@ fun ExpandedNotificationContent(alert: LiveActivity.NotificationAlert, onClose: 
     val context = LocalContext.current
     val focusManager = LocalFocusManager.current
     var replyText by remember(alert.id) { mutableStateOf("") }
+    val accent = Color(alert.accentColor)
 
     Column(
-        modifier = Modifier.fillMaxSize(),
-        verticalArrangement = Arrangement.SpaceBetween
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+        // Header row: icon + app name + compact action buttons (keeps text wide & uncramped)
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.fillMaxWidth()
+        ) {
             val bmp = alert.appIcon
             if (bmp != null) {
                 Image(
                     bitmap = bmp.asImageBitmap(),
                     contentDescription = alert.appName,
-                    modifier = Modifier.size(38.dp).clip(CircleShape)
+                    modifier = Modifier
+                        .size(28.dp)
+                        .clip(CircleShape)
                 )
             } else {
                 Box(
-                    modifier = Modifier.size(38.dp).clip(CircleShape).background(Color(alert.accentColor).copy(alpha = 0.2f)),
+                    modifier = Modifier
+                        .size(28.dp)
+                        .clip(CircleShape)
+                        .background(accent.copy(alpha = 0.24f)),
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(Icons.Rounded.Notifications, null, tint = Color(alert.accentColor), modifier = Modifier.size(20.dp))
+                    Icon(Icons.Rounded.Notifications, null, tint = accent, modifier = Modifier.size(16.dp))
                 }
             }
-            Spacer(modifier = Modifier.width(10.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(alert.title, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(alert.text, color = Color.White.copy(alpha = 0.78f), fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            }
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(
+                text = alert.appName.ifBlank { "Notification" },
+                color = Color.White.copy(alpha = 0.72f),
+                fontSize = 12.sp,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f)
+            )
             if (alert.markReadIntent != null) {
-                IconButton(
-                    onClick = {
-                        try { alert.markReadIntent.send() } catch (_: Exception) {}
-                        IslandRepository.removeActivity(alert.id)
-                    },
-                    modifier = Modifier.size(28.dp)
-                ) {
-                    Icon(Icons.Rounded.Check, contentDescription = "Mark read", tint = Color(0xFF22C55E), modifier = Modifier.size(16.dp))
+                GlassIconButton(Icons.Rounded.Check, "Mark read", tint = Color(0xFF4ADE80)) {
+                    try { alert.markReadIntent.send() } catch (_: Exception) {}
+                    IslandRepository.removeActivity(alert.id)
                 }
+                Spacer(modifier = Modifier.width(6.dp))
             }
             if (alert.contentIntent != null) {
-                IconButton(
-                    onClick = {
-                        try { alert.contentIntent.send() } catch (_: Exception) {}
-                        onClose()
-                    },
-                    modifier = Modifier.size(28.dp)
-                ) {
-                    Icon(Icons.AutoMirrored.Rounded.OpenInNew, contentDescription = "Open", tint = Color.White.copy(alpha = 0.8f), modifier = Modifier.size(16.dp))
+                GlassIconButton(Icons.AutoMirrored.Rounded.OpenInNew, "Open") {
+                    try { alert.contentIntent.send() } catch (_: Exception) {}
+                    onClose()
                 }
+                Spacer(modifier = Modifier.width(6.dp))
             }
-            IconButton(onClick = onClose, modifier = Modifier.size(28.dp)) {
-                Icon(Icons.Rounded.Close, contentDescription = "Collapse", tint = Color.White.copy(alpha = 0.7f), modifier = Modifier.size(16.dp))
+            GlassIconButton(Icons.Rounded.Close, "Collapse", onClick = onClose)
+        }
+
+        // Full-width message body — centered nicely and never clipped at the top
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(3.dp)
+        ) {
+            if (alert.title.isNotBlank()) {
+                Text(
+                    text = alert.title,
+                    color = Color.White,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            if (alert.text.isNotBlank()) {
+                Text(
+                    text = alert.text,
+                    color = Color.White.copy(alpha = 0.82f),
+                    fontSize = 12.5.sp,
+                    lineHeight = 16.sp,
+                    maxLines = 3,
+                    overflow = TextOverflow.Ellipsis
+                )
             }
         }
 
+        // Quick reply bar (shown only when app supports RemoteInput)
         val replyAction = alert.directReply
         if (replyAction != null) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(18.dp))
+                    .clip(RoundedCornerShape(20.dp))
                     .background(Color.White.copy(alpha = 0.12f))
-                    .border(1.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(18.dp))
-                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                    .border(0.85.dp, Color.White.copy(alpha = 0.22f), RoundedCornerShape(20.dp))
+                    .padding(start = 14.dp, end = 6.dp, top = 4.dp, bottom = 4.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 BasicTextField(
                     value = replyText,
                     onValueChange = { replyText = it },
                     textStyle = TextStyle(color = Color.White, fontSize = 13.sp),
-                    cursorBrush = SolidColor(Color(0xFF38BDF8)),
+                    cursorBrush = SolidColor(accent),
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
                     keyboardActions = KeyboardActions(onSend = {
@@ -214,24 +247,30 @@ fun ExpandedNotificationContent(alert: LiveActivity.NotificationAlert, onClose: 
                         },
                     decorationBox = { inner ->
                         if (replyText.isEmpty()) {
-                            Text("Quick reply...", color = Color.White.copy(alpha = 0.48f), fontSize = 13.sp)
+                            Text("Reply...", color = Color.White.copy(alpha = 0.48f), fontSize = 13.sp)
                         }
                         inner()
                     }
                 )
-                IconButton(
-                    onClick = {
-                        if (replyText.isNotBlank()) {
-                            IslandNotificationListener.sendDirectReply(context, alert, replyText.trim())
-                            replyText = ""
-                            focusManager.clearFocus()
-                            IslandRepository.setInlineReplyFocused(false)
-                            IslandRepository.removeActivity(alert.id)
-                        }
-                    },
-                    modifier = Modifier.size(28.dp)
+                Box(
+                    modifier = Modifier
+                        .size(30.dp)
+                        .clip(CircleShape)
+                        .background(
+                            Brush.linearGradient(listOf(accent, Color(0xFF818CF8)))
+                        )
+                        .clickable {
+                            if (replyText.isNotBlank()) {
+                                IslandNotificationListener.sendDirectReply(context, alert, replyText.trim())
+                                replyText = ""
+                                focusManager.clearFocus()
+                                IslandRepository.setInlineReplyFocused(false)
+                                IslandRepository.removeActivity(alert.id)
+                            }
+                        },
+                    contentAlignment = Alignment.Center
                 ) {
-                    Icon(Icons.AutoMirrored.Rounded.Send, contentDescription = "Send", tint = Color(0xFF38BDF8), modifier = Modifier.size(18.dp))
+                    Icon(Icons.AutoMirrored.Rounded.Send, contentDescription = "Send", tint = Color.White, modifier = Modifier.size(15.dp))
                 }
             }
         }
@@ -240,10 +279,14 @@ fun ExpandedNotificationContent(alert: LiveActivity.NotificationAlert, onClose: 
 
 @Composable
 fun ExpandedNavigationContent(nav: LiveActivity.Navigation, onClose: () -> Unit) {
-    Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.SpaceBetween) {
+    Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.SpaceEvenly) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
             Box(
-                modifier = Modifier.size(44.dp).clip(CircleShape).background(Color(0xFF38BDF8).copy(alpha = 0.2f)),
+                modifier = Modifier
+                    .size(44.dp)
+                    .clip(CircleShape)
+                    .background(Color(0xFF38BDF8).copy(alpha = 0.22f))
+                    .border(1.dp, Color(0xFF38BDF8).copy(alpha = 0.42f), CircleShape),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(directionIcon(nav.direction), null, tint = Color(0xFF38BDF8), modifier = Modifier.size(24.dp))
@@ -253,12 +296,10 @@ fun ExpandedNavigationContent(nav: LiveActivity.Navigation, onClose: () -> Unit)
                 Text(nav.distanceText, color = Color(0xFF38BDF8), fontSize = 16.sp, fontWeight = FontWeight.Bold)
                 Text(nav.instruction, color = Color.White, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
-            IconButton(onClick = onClose, modifier = Modifier.size(28.dp)) {
-                Icon(Icons.Rounded.Close, contentDescription = "Collapse", tint = Color.White.copy(alpha = 0.7f), modifier = Modifier.size(16.dp))
-            }
+            GlassIconButton(Icons.Rounded.Close, "Collapse", onClick = onClose)
         }
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(nav.appName, color = Color.White.copy(alpha = 0.65f), fontSize = 11.sp)
+            Text(nav.appName, color = Color.White.copy(alpha = 0.65f), fontSize = 12.sp)
             Text(nav.etaText, color = Color(0xFF34D399), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
         }
     }
@@ -266,10 +307,14 @@ fun ExpandedNavigationContent(nav: LiveActivity.Navigation, onClose: () -> Unit)
 
 @Composable
 fun ExpandedTimerContent(timer: LiveActivity.TimerChronometer, onClose: () -> Unit) {
-    Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.SpaceBetween) {
+    Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.SpaceEvenly) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
             Box(
-                modifier = Modifier.size(42.dp).clip(CircleShape).background(Color(0xFFF59E0B).copy(alpha = 0.2f)),
+                modifier = Modifier
+                    .size(42.dp)
+                    .clip(CircleShape)
+                    .background(Color(0xFFF59E0B).copy(alpha = 0.22f))
+                    .border(1.dp, Color(0xFFF59E0B).copy(alpha = 0.42f), CircleShape),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(Icons.Rounded.Timer, null, tint = Color(0xFFFBBF24), modifier = Modifier.size(22.dp))
@@ -282,10 +327,8 @@ fun ExpandedTimerContent(timer: LiveActivity.TimerChronometer, onClose: () -> Un
                 }
             }
             CompactTimerText(timer)
-            Spacer(modifier = Modifier.width(6.dp))
-            IconButton(onClick = onClose, modifier = Modifier.size(28.dp)) {
-                Icon(Icons.Rounded.Close, contentDescription = "Collapse", tint = Color.White.copy(alpha = 0.7f), modifier = Modifier.size(16.dp))
-            }
+            Spacer(modifier = Modifier.width(8.dp))
+            GlassIconButton(Icons.Rounded.Close, "Collapse", onClick = onClose)
         }
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
             Text(
@@ -293,10 +336,14 @@ fun ExpandedTimerContent(timer: LiveActivity.TimerChronometer, onClose: () -> Un
                 color = Color(0xFFFBBF24),
                 fontSize = 12.sp,
                 fontWeight = FontWeight.SemiBold,
-                modifier = Modifier.clickable {
-                    try { timer.contentIntent?.send() } catch (_: Exception) {}
-                    onClose()
-                }
+                modifier = Modifier
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(Color(0xFFF59E0B).copy(alpha = 0.16f))
+                    .clickable {
+                        try { timer.contentIntent?.send() } catch (_: Exception) {}
+                        onClose()
+                    }
+                    .padding(horizontal = 12.dp, vertical = 6.dp)
             )
         }
     }
@@ -305,7 +352,7 @@ fun ExpandedTimerContent(timer: LiveActivity.TimerChronometer, onClose: () -> Un
 @Composable
 fun ExpandedProgressContent(task: LiveActivity.ProgressTask, onClose: () -> Unit) {
     val fraction = if (task.maxProgress > 0) (task.progress.toFloat() / task.maxProgress.toFloat()).coerceIn(0f, 1f) else 0f
-    Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.SpaceBetween) {
+    Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.SpaceEvenly) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(task.title, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -314,15 +361,14 @@ fun ExpandedProgressContent(task: LiveActivity.ProgressTask, onClose: () -> Unit
                 }
             }
             Text("${(fraction * 100).toInt()}%", style = TabularStyle, color = Color(0xFF38BDF8), fontSize = 14.sp, fontWeight = FontWeight.Bold)
-            IconButton(onClick = onClose, modifier = Modifier.size(28.dp)) {
-                Icon(Icons.Rounded.Close, contentDescription = "Collapse", tint = Color.White.copy(alpha = 0.7f), modifier = Modifier.size(16.dp))
-            }
+            Spacer(modifier = Modifier.width(8.dp))
+            GlassIconButton(Icons.Rounded.Close, "Collapse", onClick = onClose)
         }
         LinearProgressIndicator(
             progress = { fraction },
-            modifier = Modifier.fillMaxWidth().height(6.dp).clip(CircleShape),
+            modifier = Modifier.fillMaxWidth().height(7.dp).clip(CircleShape),
             color = Color(0xFF38BDF8),
-            trackColor = Color.White.copy(alpha = 0.16f)
+            trackColor = Color.White.copy(alpha = 0.18f)
         )
     }
 }
@@ -331,7 +377,11 @@ fun ExpandedProgressContent(task: LiveActivity.ProgressTask, onClose: () -> Unit
 fun ExpandedHardwareContent(popup: LiveActivity.HardwarePopup, onClose: () -> Unit) {
     Row(modifier = Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
         Box(
-            modifier = Modifier.size(48.dp).clip(CircleShape).background(Color(popup.accentColor).copy(alpha = 0.22f)),
+            modifier = Modifier
+                .size(48.dp)
+                .clip(CircleShape)
+                .background(Color(popup.accentColor).copy(alpha = 0.22f))
+                .border(1.dp, Color(popup.accentColor).copy(alpha = 0.45f), CircleShape),
             contentAlignment = Alignment.Center
         ) {
             Icon(hardwareIcon(popup.eventType), null, tint = Color(popup.accentColor), modifier = Modifier.size(26.dp))
@@ -340,15 +390,34 @@ fun ExpandedHardwareContent(popup: LiveActivity.HardwarePopup, onClose: () -> Un
         Column(modifier = Modifier.weight(1f)) {
             Text(popup.title, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
             if (popup.subtitle.isNotBlank()) {
-                Text(popup.subtitle, color = Color.White.copy(alpha = 0.72f), fontSize = 12.sp)
+                Text(popup.subtitle, color = Color.White.copy(alpha = 0.76f), fontSize = 12.sp)
             }
         }
         if (popup.batteryPercent != null) {
             Text("${popup.batteryPercent}%", style = TabularStyle, color = Color(popup.accentColor), fontSize = 18.sp, fontWeight = FontWeight.Bold)
+            Spacer(modifier = Modifier.width(8.dp))
         }
-        IconButton(onClick = onClose, modifier = Modifier.size(28.dp)) {
-            Icon(Icons.Rounded.Close, contentDescription = "Collapse", tint = Color.White.copy(alpha = 0.7f), modifier = Modifier.size(16.dp))
-        }
+        GlassIconButton(Icons.Rounded.Close, "Collapse", onClick = onClose)
+    }
+}
+
+@Composable
+private fun GlassIconButton(
+    icon: ImageVector,
+    contentDescription: String,
+    onClick: () -> Unit,
+    tint: Color = Color.White.copy(alpha = 0.82f)
+) {
+    Box(
+        modifier = Modifier
+            .size(28.dp)
+            .clip(CircleShape)
+            .background(Color.White.copy(alpha = 0.11f))
+            .border(0.7.dp, Color.White.copy(alpha = 0.18f), CircleShape)
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(icon, contentDescription = contentDescription, tint = tint, modifier = Modifier.size(15.dp))
     }
 }
 
@@ -359,6 +428,7 @@ private fun ActionCircle(icon: ImageVector, bgColor: Color, onClick: () -> Unit)
             .size(42.dp)
             .clip(CircleShape)
             .background(bgColor)
+            .border(0.8.dp, Color.White.copy(alpha = 0.22f), CircleShape)
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center
     ) {

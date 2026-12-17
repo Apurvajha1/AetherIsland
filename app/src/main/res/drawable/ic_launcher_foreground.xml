@@ -1,31 +1,38 @@
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
-    android:viewportWidth="24"
-    android:viewportHeight="24">
-    <!-- Pixel-art anime girl hair silhouette & outline -->
-    <path android:fillColor="#2C1E18" android:pathData="M7,2h10v1h-10zM6,3h1v2h-1zM17,3h1v2h-1zM5,5h1v9h-1zM18,5h1v9h-1zM6,14h1v2h-1zM17,14h1v2h-1z" />
-    <!-- Warm terracotta hair & golden highlights -->
-    <path android:fillColor="#D97757" android:pathData="M7,3h10v5h-10zM6,5h1v9h-1zM17,5h1v9h-1zM7,8h1v6h-1zM16,8h1v6h-1z" />
-    <path android:fillColor="#FDE68A" android:pathData="M8,4h2v1h-2zM14,4h2v1h-2zM7,6h2v1h-2zM15,6h2v1h-2z" />
-    <!-- Golden pixel hairpins -->
-    <path android:fillColor="#FBBF24" android:pathData="M6,7h2v1h-2zM16,7h2v1h-2z" />
-
-    <!-- Face -->
-    <path android:fillColor="#FFE5D4" android:pathData="M8,8h8v7h-8z" />
-    <path android:fillColor="#F3C6AE" android:pathData="M8,14h8v1h-8z" />
-
-    <!-- Expressive pixel anime eyes -->
-    <path android:fillColor="#FFFFFF" android:pathData="M9,9h2v2h-2zM13,9h2v2h-2z" />
-    <path android:fillColor="#D97706" android:pathData="M9,10h2v2h-2zM13,10h2v2h-2z" />
-    <path android:fillColor="#451A03" android:pathData="M10,10h1v1h-1zM14,10h1v1h-1z" />
-
-    <!-- Rosy pixel cheeks -->
-    <path android:fillColor="#FB7185" android:pathData="M8,12h2v1h-2zM14,12h2v1h-2z" />
-
-    <!-- Cozy collar & outfit -->
-    <path android:fillColor="#2C1E18" android:pathData="M7,16h10v1h-10zM6,17h1v4h-1zM17,17h1v4h-1zM7,21h10v1h-10z" />
-    <path android:fillColor="#FAF0E6" android:pathData="M7,17h10v4h-10z" />
-    <path android:fillColor="#D97757" android:pathData="M10,17h4v3h-4z" />
-    <path android:fillColor="#FDE68A" android:pathData="M11,18h2v1h-2z" />
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Vibrant Violet Rounded Diamond -->
+    <group
+        android:pivotX="42"
+        android:pivotY="48"
+        android:rotation="18">
+        <path
+            android:fillColor="#A855F7"
+            android:pathData="M24,30 h34 a10,10 0 0 1 10,10 v24 a10,10 0 0 1 -10,10 h-34 a10,10 0 0 1 -10,-10 v-24 a10,10 0 0 1 10,-10 z" />
+    </group>
+    <!-- Vibrant Coral-Amber Circle -->
+    <path
+        android:fillColor="#FB7185"
+        android:pathData="M72,22 a14,14 0 1 0 0.01,0 z" />
+    <path
+        android:fillColor="#FBBF24"
+        android:fillAlpha="0.85"
+        android:pathData="M74,25 a8,8 0 1 0 0.01,0 z" />
+    <!-- Cyan-Emerald Glass Squircle -->
+    <group
+        android:pivotX="60"
+        android:pivotY="64"
+        android:rotation="-12">
+        <path
+            android:fillColor="#38BDF8"
+            android:fillAlpha="0.92"
+            android:pathData="M40,46 h36 a12,12 0 0 1 12,12 v20 a12,12 0 0 1 -12,12 h-36 a12,12 0 0 1 -12,-12 v-20 a12,12 0 0 1 12,-12 z" />
+    </group>
+    <!-- Crisp Glass Specular Circle -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:fillAlpha="0.82"
+        android:pathData="M46,50 a9,9 0 1 0 0.01,0 z" />
 </vector>

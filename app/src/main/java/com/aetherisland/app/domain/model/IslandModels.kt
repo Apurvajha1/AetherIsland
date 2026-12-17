@@ -8,16 +8,11 @@ import android.os.SystemClock
 import androidx.compose.runtime.Immutable
 
 enum class AppThemeId(val displayName: String) {
-    SUNLIT_CLAUDE("Sunlit"),
-    SAKURA_BLOSSOM("Sakura"),
-    MATCHA_MORNING("Matcha"),
-    MIDNIGHT_OBSIDIAN("Obsidian")
-}
-
-enum class AnimeMascotId(val displayName: String, val subtitle: String) {
-    HINATA("Hinata", "Sunlit Amber"),
-    SAKURA("Sakura", "Blossom Pink"),
-    SORA("Sora", "Cyber Cyan")
+    MATERIAL_YOU("Material You"),
+    PRISM_AURORA("Aurora"),
+    SUNSET_CORAL("Sunset"),
+    OCEAN_MINT("Mint"),
+    LIQUID_GLASS("Glass")
 }
 
 enum class IslandMode {
@@ -94,7 +89,7 @@ sealed interface LiveActivity {
         val subtitle: String = "",
         val batteryPercent: Int? = null,
         val wattageWatts: Float? = null,
-        val accentColor: Int = 0xFFF59E0B.toInt(),
+        val accentColor: Int = 0xFF38BDF8.toInt(),
         val expiresAtMs: Long = System.currentTimeMillis() + 3400L
     ) : LiveActivity
 
@@ -133,9 +128,9 @@ sealed interface LiveActivity {
         val artist: String,
         val album: String = "",
         val albumArt: Bitmap? = null,
-        val dominantColor: Int = 0xFFD97757.toInt(),
-        val accentColor: Int = 0xFFF59E0B.toInt(),
-        val surfaceTintColor: Int = 0xFF1E1410.toInt(),
+        val dominantColor: Int = 0xFF6366F1.toInt(),
+        val accentColor: Int = 0xFFEC4899.toInt(),
+        val surfaceTintColor: Int = 0xFF141328.toInt(),
         val isPlaying: Boolean = false,
         val isFavorite: Boolean = false,
         val positionMs: Long = 0L,
@@ -174,7 +169,7 @@ sealed interface LiveActivity {
         val directReply: DirectReplyAction? = null,
         val markReadIntent: PendingIntent? = null,
         val contentIntent: PendingIntent? = null,
-        val accentColor: Int = 0xFFD97757.toInt()
+        val accentColor: Int = 0xFF38BDF8.toInt()
     ) : LiveActivity
 }
 
@@ -182,8 +177,8 @@ sealed interface LiveActivity {
 data class IslandConfig(
     val enabled: Boolean = true,
     val onboardingCompleted: Boolean = false,
-    val appTheme: AppThemeId = AppThemeId.SUNLIT_CLAUDE,
-    val mascotId: AnimeMascotId = AnimeMascotId.HINATA,
+    val appTheme: AppThemeId = AppThemeId.PRISM_AURORA,
+    val islandGlassStyle: Boolean = true,
     val offsetX: Int = 0,
     val offsetY: Int = 6,
     val compactWidthDp: Float = 136f,

@@ -10,7 +10,6 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
-import com.aetherisland.app.domain.model.AnimeMascotId
 import com.aetherisland.app.domain.model.AppThemeId
 import com.aetherisland.app.domain.model.IslandConfig
 import kotlinx.coroutines.flow.Flow
@@ -24,7 +23,7 @@ class SettingsDataStore(private val context: Context) {
         val ENABLED = booleanPreferencesKey("island_enabled")
         val ONBOARDING_COMPLETED = booleanPreferencesKey("onboarding_completed")
         val APP_THEME = stringPreferencesKey("app_theme")
-        val MASCOT_ID = stringPreferencesKey("mascot_id")
+        val ISLAND_GLASS_STYLE = booleanPreferencesKey("island_glass_style")
         val OFFSET_X = intPreferencesKey("offset_x")
         val OFFSET_Y = intPreferencesKey("offset_y")
         val COMPACT_WIDTH_DP = floatPreferencesKey("compact_width_dp")
@@ -45,17 +44,14 @@ class SettingsDataStore(private val context: Context) {
     }
 
     private fun parseTheme(raw: String?): AppThemeId =
-        AppThemeId.entries.firstOrNull { it.name == raw } ?: AppThemeId.SUNLIT_CLAUDE
-
-    private fun parseMascot(raw: String?): AnimeMascotId =
-        AnimeMascotId.entries.firstOrNull { it.name == raw } ?: AnimeMascotId.HINATA
+        AppThemeId.entries.firstOrNull { it.name == raw } ?: AppThemeId.PRISM_AURORA
 
     val configFlow: Flow<IslandConfig> = context.aetherDataStore.data.map { prefs ->
         IslandConfig(
             enabled = prefs[Keys.ENABLED] ?: true,
             onboardingCompleted = prefs[Keys.ONBOARDING_COMPLETED] ?: false,
             appTheme = parseTheme(prefs[Keys.APP_THEME]),
-            mascotId = parseMascot(prefs[Keys.MASCOT_ID]),
+            islandGlassStyle = prefs[Keys.ISLAND_GLASS_STYLE] ?: true,
             offsetX = prefs[Keys.OFFSET_X] ?: 0,
             offsetY = prefs[Keys.OFFSET_Y] ?: 6,
             compactWidthDp = prefs[Keys.COMPACT_WIDTH_DP] ?: 136f,
@@ -82,7 +78,7 @@ class SettingsDataStore(private val context: Context) {
                 enabled = prefs[Keys.ENABLED] ?: true,
                 onboardingCompleted = prefs[Keys.ONBOARDING_COMPLETED] ?: false,
                 appTheme = parseTheme(prefs[Keys.APP_THEME]),
-                mascotId = parseMascot(prefs[Keys.MASCOT_ID]),
+                islandGlassStyle = prefs[Keys.ISLAND_GLASS_STYLE] ?: true,
                 offsetX = prefs[Keys.OFFSET_X] ?: 0,
                 offsetY = prefs[Keys.OFFSET_Y] ?: 6,
                 compactWidthDp = prefs[Keys.COMPACT_WIDTH_DP] ?: 136f,
@@ -105,7 +101,7 @@ class SettingsDataStore(private val context: Context) {
             prefs[Keys.ENABLED] = next.enabled
             prefs[Keys.ONBOARDING_COMPLETED] = next.onboardingCompleted
             prefs[Keys.APP_THEME] = next.appTheme.name
-            prefs[Keys.MASCOT_ID] = next.mascotId.name
+            prefs[Keys.ISLAND_GLASS_STYLE] = next.islandGlassStyle
             prefs[Keys.OFFSET_X] = next.offsetX
             prefs[Keys.OFFSET_Y] = next.offsetY
             prefs[Keys.COMPACT_WIDTH_DP] = next.compactWidthDp

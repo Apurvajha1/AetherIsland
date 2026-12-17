@@ -79,6 +79,7 @@ fun DynamicIslandRoot(state: IslandState) {
     val isSplit = state.mode == IslandMode.SPLIT_DUAL_PILL && state.secondaryActivity != null
     val primary = state.primaryActivity
     val focusManager = LocalFocusManager.current
+    val useGlass = config.islandGlassStyle
 
     val safeCompactWidth = if (config.autoCenterCutout) {
         minOf(config.compactWidthDp, state.safeCompactMaxWidthDp)
@@ -86,8 +87,8 @@ fun DynamicIslandRoot(state: IslandState) {
         config.compactWidthDp
     }
 
-    val expandedWidth = (screenW - 24f).coerceIn(300f, 396f).dp
-    val expandedMediaHeight = (screenH * 0.24f).coerceIn(196f, 224f).dp
+    val expandedWidth = (screenW - 24f).coerceIn(304f, 396f).dp
+    val expandedMediaHeight = (screenH * 0.24f).coerceIn(202f, 232f).dp
 
     val targetWidth = when (state.mode) {
         IslandMode.EXPANDED_CARD -> expandedWidth
@@ -96,12 +97,13 @@ fun DynamicIslandRoot(state: IslandState) {
     val targetHeight = when (state.mode) {
         IslandMode.EXPANDED_CARD -> when (primary) {
             is LiveActivity.MediaPlayback -> expandedMediaHeight
-            is LiveActivity.NotificationAlert -> if (primary.directReply != null) 178.dp else 142.dp
-            else -> 142.dp
+            is LiveActivity.NotificationAlert -> if (primary.directReply != null) 186.dp else 136.dp
+            is LiveActivity.ActiveCall -> 148.dp
+            else -> 136.dp
         }
         else -> config.compactHeightDp.dp
     }
-    val targetRadius = if (isExpanded) 36.dp else config.cornerRadiusDp.dp
+    val targetRadius = if (isExpanded) 38.dp else config.cornerRadiusDp.dp
 
     val widthSpec = if (isExpanded) SpringPhysics.ExpandWidthSpec else SpringPhysics.CollapseSizeSpec
     val heightSpec = if (isExpanded) SpringPhysics.ExpandHeightSpec else SpringPhysics.CollapseSizeSpec
@@ -124,16 +126,18 @@ fun DynamicIslandRoot(state: IslandState) {
     val swipeAlpha = (1f - (abs(smoothDragX) / 160f)).coerceIn(0.35f, 1f)
 
     val targetBorderTop = when (primary) {
-        is LiveActivity.MediaPlayback -> Color(primary.dominantColor).copy(alpha = if (isExpanded) 0.65f else 0.35f)
-        is LiveActivity.HardwarePopup -> Color(primary.accentColor).copy(alpha = 0.60f)
-        is LiveActivity.ActiveCall -> Color(0xFF22C55E).copy(alpha = 0.60f)
-        else -> Color.White.copy(alpha = 0.16f)
+        is LiveActivity.MediaPlayback -> Color(primary.dominantColor).copy(alpha = if (isExpanded) 0.72f else 0.42f)
+        is LiveActivity.HardwarePopup -> Color(primary.accentColor).copy(alpha = 0.65f)
+        is LiveActivity.ActiveCall -> Color(0xFF4ADE80).copy(alpha = 0.68f)
+        is LiveActivity.NotificationAlert -> Color(primary.accentColor).copy(alpha = if (isExpanded) 0.55f else 0.28f)
+        else -> Color.White.copy(alpha = if (useGlass) 0.34f else 0.16f)
     }
     val animBorderTop by animateColorAsState(targetValue = targetBorderTop, animationSpec = SpringPhysics.ColorSpec, label = "borderTop")
 
     val targetSurfaceTint = when {
-        isExpanded && primary is LiveActivity.MediaPlayback -> Color(primary.surfaceTintColor).copy(alpha = 0.58f)
-        else -> Color(0xFF000000)
+        isExpanded && primary is LiveActivity.MediaPlayback -> Color(primary.surfaceTintColor).copy(alpha = if (useGlass) 0.72f else 0.52f)
+        isExpanded && primary is LiveActivity.NotificationAlert -> Color(primary.accentColor).copy(alpha = if (useGlass) 0.16f else 0.08f)
+        else -> Color(0xFF0A0D16)
     }
     val animSurfaceTint by animateColorAsState(targetValue = targetSurfaceTint, animationSpec = SpringPhysics.ColorSpec, label = "tint")
 
@@ -226,8 +230,12 @@ fun DynamicIslandRoot(state: IslandState) {
         ) {
             val pillShape = RoundedCornerShape(animRadius)
             val borderBrush = Brush.verticalGradient(
-                listOf(animBorderTop, Color.White.copy(alpha = 0.06f))
+                listOf(
+                    animBorderTop,
+                    Color.White.copy(alpha = if (useGlass) 0.14f else 0.06f)
+                )
             )
+            val baseAlpha = if (useGlass && isExpanded) 0.88f else 0.96f
 
             Box(
                 modifier = Modifier
@@ -236,13 +244,17 @@ fun DynamicIslandRoot(state: IslandState) {
                         shape = pillShape
                         clip = true
                     }
-                    .background(Color.Black)
+                    .background(Color(0xFF05070D).copy(alpha = baseAlpha))
                     .background(
                         Brush.verticalGradient(
-                            listOf(animSurfaceTint.copy(alpha = 0.56f), Color.Black.copy(alpha = 0.98f))
+                            listOf(
+                                if (useGlass) Color.White.copy(alpha = if (isExpanded) 0.11f else 0.06f) else Color.Transparent,
+                                animSurfaceTint.copy(alpha = 0.58f),
+                                Color(0xFF05070D).copy(alpha = baseAlpha)
+                            )
                         )
                     )
-                    .border(width = 0.85.dp, brush = borderBrush, shape = pillShape)
+                    .border(width = if (useGlass) 1.dp else 0.8.dp, brush = borderBrush, shape = pillShape)
                     .padding(horizontal = if (isExpanded) 16.dp else 10.dp, vertical = if (isExpanded) 14.dp else 3.dp),
                 contentAlignment = Alignment.Center
             ) {
@@ -276,7 +288,6 @@ fun DynamicIslandRoot(state: IslandState) {
                 }
             }
 
-            // Apple-style detached circular satellite bubble when a 2nd activity is running
             AnimatedVisibility(
                 visible = isSplit && !isExpanded && state.secondaryActivity != null,
                 enter = fadeIn(tween(180)) + scaleIn(initialScale = 0.5f),
@@ -290,8 +301,8 @@ fun DynamicIslandRoot(state: IslandState) {
                             modifier = Modifier
                                 .size(config.compactHeightDp.dp)
                                 .clip(CircleShape)
-                                .background(Color.Black)
-                                .border(0.85.dp, Color.White.copy(alpha = 0.16f), CircleShape),
+                                .background(Color(0xFF05070D).copy(alpha = 0.92f))
+                                .border(0.9.dp, Color.White.copy(alpha = 0.24f), CircleShape),
                             contentAlignment = Alignment.Center
                         ) {
                             SatelliteMiniIcon(sec, state.animationsFrozen)
@@ -314,8 +325,8 @@ private fun SatelliteMiniIcon(activity: LiveActivity, animationsFrozen: Boolean)
             width = 16.dp,
             height = 11.dp
         )
-        is LiveActivity.ActiveCall -> Icon(Icons.Rounded.Call, null, tint = Color(0xFF22C55E), modifier = Modifier.size(14.dp))
-        is LiveActivity.TimerChronometer -> Icon(Icons.Rounded.Timer, null, tint = Color(0xFFF59E0B), modifier = Modifier.size(14.dp))
+        is LiveActivity.ActiveCall -> Icon(Icons.Rounded.Call, null, tint = Color(0xFF4ADE80), modifier = Modifier.size(14.dp))
+        is LiveActivity.TimerChronometer -> Icon(Icons.Rounded.Timer, null, tint = Color(0xFFFBBF24), modifier = Modifier.size(14.dp))
         is LiveActivity.Navigation -> Icon(directionIcon(activity.direction), null, tint = Color(0xFF38BDF8), modifier = Modifier.size(14.dp))
         is LiveActivity.HardwarePopup -> Icon(hardwareIcon(activity.eventType), null, tint = Color(activity.accentColor), modifier = Modifier.size(14.dp))
         is LiveActivity.ProgressTask -> CircularProgressIndicator(

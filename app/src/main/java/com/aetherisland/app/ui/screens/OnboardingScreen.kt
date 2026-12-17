@@ -53,8 +53,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.aetherisland.app.domain.model.LiveActivity
 import com.aetherisland.app.domain.repository.IslandRepository
-import com.aetherisland.app.ui.components.AetherMascot
-import com.aetherisland.app.ui.components.MascotMood
+import com.aetherisland.app.ui.components.ModernHeroShapes
 
 @Composable
 fun OnboardingScreen(
@@ -107,9 +106,9 @@ fun OnboardingScreen(
             ) {
                 when (currentStep) {
                     0 -> {
-                        AetherMascot(mood = MascotMood.WAVING, size = 148.dp)
+                        ModernHeroShapes(primaryColor = MaterialTheme.colorScheme.primary, secondaryColor = MaterialTheme.colorScheme.secondary, tertiaryColor = MaterialTheme.colorScheme.tertiary, size = 148.dp)
                         Text(
-                            text = "Meet Aether!",
+                            text = "Welcome to AetherIsland",
                             style = MaterialTheme.typography.headlineMedium,
                             fontWeight = FontWeight.ExtraBold,
                             textAlign = TextAlign.Center
@@ -136,7 +135,7 @@ fun OnboardingScreen(
                     }
 
                     1 -> {
-                        AetherMascot(mood = MascotMood.WARNING, size = 140.dp)
+                        ModernHeroShapes(primaryColor = Color(0xFFF59E0B), secondaryColor = Color(0xFFF43F5E), tertiaryColor = Color(0xFFFBBF24), size = 132.dp)
                         Text(
                             text = "Important Warnings",
                             style = MaterialTheme.typography.headlineMedium,
@@ -187,7 +186,7 @@ fun OnboardingScreen(
                     }
 
                     2 -> {
-                        AetherMascot(mood = MascotMood.SHIELD, size = 120.dp)
+                        ModernHeroShapes(primaryColor = Color(0xFF10B981), secondaryColor = Color(0xFF38BDF8), tertiaryColor = Color(0xFF6366F1), size = 116.dp)
                         Text(
                             text = "Quick System Bindings",
                             style = MaterialTheme.typography.headlineSmall,
@@ -229,7 +228,7 @@ fun OnboardingScreen(
                     }
 
                     3 -> {
-                        AetherMascot(mood = MascotMood.MUSIC, size = 140.dp)
+                        ModernHeroShapes(primaryColor = Color(0xFF8B5CF6), secondaryColor = Color(0xFFEC4899), tertiaryColor = Color(0xFF38BDF8), size = 132.dp)
                         Text(
                             text = "Ready to Launch!",
                             style = MaterialTheme.typography.headlineMedium,
