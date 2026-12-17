@@ -6,6 +6,7 @@ import com.aetherisland.app.domain.model.IslandState
 import com.aetherisland.app.domain.model.LiveActivity
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -15,9 +16,11 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.util.concurrent.ConcurrentHashMap
 
 object IslandRepository {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val popupJobs = ConcurrentHashMap<String, Job>()
 
     private val activitiesMap = MutableStateFlow<Map<String, LiveActivity>>(emptyMap())
     private val configFlow = MutableStateFlow(IslandConfig())
@@ -55,6 +58,20 @@ object IslandRepository {
         )
     }
 
+    /**
+     * Effective priority arbitration:
+     * Calls (100) ALWAYS stay on top.
+     * Hardware popups (92) and Navigation (88) sit below calls.
+     * Actively playing Music (82) beats timers (76), messages (68), and downloads (55).
+     * Paused Music drops to (45) so incoming alerts & timers naturally rise above it.
+     */
+    private fun effectivePriority(activity: LiveActivity): Int {
+        return when (activity) {
+            is LiveActivity.MediaPlayback -> if (activity.isPlaying) 82 else 45
+            else -> activity.priority
+        }
+    }
+
     val state: StateFlow<IslandState> = combine(
         activitiesMap,
         configFlow,
@@ -80,7 +97,7 @@ object IslandRepository {
                 }
             }
             .sortedWith(
-                compareByDescending<LiveActivity> { it.priority }
+                compareByDescending<LiveActivity> { effectivePriority(it) }
                     .thenByDescending { it.timestampMs }
             )
 
@@ -117,7 +134,9 @@ object IslandRepository {
     )
 
     fun updateConfig(config: IslandConfig) {
-        configFlow.value = config
+        if (configFlow.value != config) {
+            configFlow.value = config
+        }
     }
 
     fun upsertActivity(activity: LiveActivity) {
@@ -125,15 +144,18 @@ object IslandRepository {
             current + (activity.id to activity)
         }
         if (activity is LiveActivity.HardwarePopup) {
+            popupJobs.remove(activity.id)?.cancel()
             val ttl = (activity.expiresAtMs - System.currentTimeMillis()).coerceAtLeast(500L)
-            scope.launch {
+            popupJobs[activity.id] = scope.launch {
                 delay(ttl + 50L)
+                popupJobs.remove(activity.id)
                 removeActivity(activity.id)
             }
         }
     }
 
     fun removeActivity(id: String) {
+        popupJobs.remove(id)?.cancel()
         activitiesMap.update { current ->
             if (current.containsKey(id)) {
                 val updated = current - id
@@ -174,6 +196,7 @@ object IslandRepository {
 
     fun setExpanded(expanded: Boolean) {
         if (state.value.primaryActivity == null && expanded) return
+        if (userExpanded.value == expanded) return
         userExpanded.value = expanded
         if (!expanded) {
             inlineReplyFocused.value = false
@@ -185,16 +208,20 @@ object IslandRepository {
     }
 
     fun setAnimationsFrozen(frozen: Boolean) {
-        animationsFrozen.value = frozen
+        if (animationsFrozen.value != frozen) {
+            animationsFrozen.value = frozen
+        }
     }
 
     fun setInlineReplyFocused(focused: Boolean) {
-        inlineReplyFocused.value = focused
+        if (inlineReplyFocused.value != focused) {
+            inlineReplyFocused.value = focused
+        }
     }
 
     fun updateCutoutGeometry(centerXOffsetPx: Int, topPx: Int, safeMaxWidthDp: Float) {
-        cutoutCenterXOffsetPx.value = centerXOffsetPx
-        cutoutTopPx.value = topPx
-        safeCompactMaxWidthDp.value = safeMaxWidthDp
+        if (cutoutCenterXOffsetPx.value != centerXOffsetPx) cutoutCenterXOffsetPx.value = centerXOffsetPx
+        if (cutoutTopPx.value != topPx) cutoutTopPx.value = topPx
+        if (safeCompactMaxWidthDp.value != safeMaxWidthDp) safeCompactMaxWidthDp.value = safeMaxWidthDp
     }
 }

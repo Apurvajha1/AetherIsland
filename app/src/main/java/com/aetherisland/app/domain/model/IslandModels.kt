@@ -109,7 +109,8 @@ sealed interface LiveActivity {
         val contentIntent: PendingIntent? = null
     ) : LiveActivity
 
-    // Priority 82: Music ALWAYS shows over regular notifications, timers, & progress — never over calls
+    // Dynamic priority: 82 when actively playing (beats alerts/timers/downloads, never calls);
+    // drops to 45 when paused so notifications & timers naturally rise above paused music.
     data class MediaPlayback(
         override val id: String = "media_session_active",
         override val packageName: String,
@@ -157,7 +158,6 @@ sealed interface LiveActivity {
         val title: String,
         val text: String,
         val appIcon: Bitmap? = null,
-        val bigPicture: Bitmap? = null,
         val isMessaging: Boolean = false,
         val directReply: DirectReplyAction? = null,
         val markReadIntent: PendingIntent? = null,

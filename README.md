@@ -5,7 +5,7 @@
 **A colorful, zero-ad, open-source Dynamic Island for Android 10–16**  
 Material You Expressive aesthetics · Starburst media card · Priority-aware live activities · Smooth 120Hz spring physics
 
-![Version](https://img.shields.io/badge/Release-v1.2.0-6366F1?style=for-the-badge)
+![Version](https://img.shields.io/badge/Release-v1.2.1-6366F1?style=for-the-badge)
 ![Android](https://img.shields.io/badge/Android-10%E2%80%9316%20(API%2029--36)-3DDC84?style=for-the-badge&logo=android&logoColor=white)
 ![Kotlin](https://img.shields.io/badge/Kotlin-2.0.21-7F52FF?style=for-the-badge&logo=kotlin&logoColor=white)
 ![License](https://img.shields.io/badge/License-MIT-F59E0B?style=for-the-badge)
@@ -20,7 +20,7 @@ AetherIsland turns the camera cutout area on Android 10–16 into a colorful, to
 flowchart TD
     V100["v1.0.0 · Foundation\nInitial Dynamic Island"]
     V110["v1.1.0 · Polish & Blur\nHaptic Ticks · RenderEffect Blur"]
-    V120["v1.2.0 (Current) · Material You\nLive Theme Sync · Starburst Music\nPriority Engine · Flicker Fix"]
+    V120["v1.2.1 (Current) · Material You\nAnti-Flicker Gestures · Expressive Music\nDynamic Priority · Memory Leak Fixes"]
     V200["v2.0.0 · Studio\nInteractive Pill Editor · Theme Import/Export"]
 
     V100 --> V110 --> V120 --> V200
@@ -32,7 +32,7 @@ For what changed in each release, see **[CHANGELOG.md](CHANGELOG.md)**.
 
 `Calls (100)` > `Hardware (92)` > `Navigation (88)` > `Music (82)` > `Timers (76)` > `Notifications (68)` > `Downloads (55)`
 
-Calls always stay on top; music stays above regular notifications and downloads without interrupting calls.
+Calls always stay on top; actively playing music stays above regular notifications, timers, and downloads (never calls). Paused music automatically drops to priority `45` so incoming alerts and timers surface naturally.
 
 ## Warnings & Permissions
 

@@ -1,18 +1,13 @@
 # Changelog
 
-## [1.2.0] — 2026-12-17
-
-### Added
-- **Live Material You Dynamic Island:** Wrapped the overlay inside `AetherIslandTheme` so changing themes (**Material You**, **Aurora**, **Sunset**, **Mint**, **Lavender**) recolors the pill live. Moved away from translucent glass to crisp, high-contrast tonal Material You surfaces.
-- **Starburst Music Card:** 12-lobe scalloped album art (`StarburstCookieShape`, `innerRadiusFraction = 0.78f`), optional Android 12+ `RenderEffect` blur halo, song title + compact lyric/artist ticker, Heart favorite button, Play/Pause pill, and `Prev` / scrubber / `Next` bottom row.
-- **One-Tap Preview Music & Test Popup:** Added **Preview Music** directly on the home screen to inspect and test the starburst music card and collapse animation immediately.
-- **Smart Priority Engine:** `Calls (100)` > `Hardware (92)` > `Navigation (88)` > `Music (82)` > `Timers (76)` > `Notifications (68)` > `Downloads (55)` plus a live Priority Order chip legend in `MainActivity.kt`.
-- **Polish Controls:** Added `Haptic Ticks`, `RenderEffect Blur Halo`, and `Auto-Hide in Landscape` toggles.
-- **Full-Bleed Organic Onboarding:** Flowing curved shapes framing every onboarding step behind the text.
+## [1.2.1] — 2026-12-17
 
 ### Fixed
-- Fixed Dynamic Island collapse flicker by switching the overlay view to `View.LAYER_TYPE_NONE`, animating pill padding & border width with `animateDpAsState`, and extending the post-collapse resize delay.
-- Fixed music scrubber thumb clipping inside `ExpandedMediaCard.kt`.
-- Fixed expanded message notifications clipping at the top edge and replaced `GlassIconButton` with solid tonal `TonalIconButton`.
-- Removed duplicate `ROADMAP.md` so documentation stays in one clean `README.md` + `CHANGELOG.md`.
-- Bumped `versionName` to `1.2.0` (`versionCode = 3`).
+- **Tap Render-Loop Flicker:** Replaced mode-keyed `pointerInput(state.mode, primary.id)` with stable `pointerInput(Unit)` + `rememberUpdatedState` and a `260ms` tap debounce lock in `DynamicIslandRoot.kt`. In `OverlayWindowManager.kt`, added a `320ms` `ACTION_OUTSIDE` guard, wrapped `updateViewLayout` in `post { ... }` so it never interrupts a Compose frame, and increased post-collapse shrink delay to `580ms`.
+- **Auto-Priority Engine:** Actively playing music holds priority `82` (over timers `76`, alerts `68`, downloads `55`; never calls `100`). **Paused music now dynamically drops to `45`** so notifications and timers appear naturally above paused media. Also expanded call detection to catch VoIP/WhatsApp calls with Answer/Decline/Hang-up actions even without `CATEGORY_CALL`.
+- **Music Reliability & Persistent Favorites:** `MediaSessionTracker.kt` now refreshes stale `MediaController` sessions before dispatching commands, prefers actively playing sessions, falls back safely to `AudioManager` media keys, and persists hearted songs in `SharedPreferences`.
+- **Memory Leaks:** Cancelled superseded palette extraction jobs, cleared `WindowManager` touch/insets listeners on detach, removed unused `bigPicture` bitmap allocations from notifications, cancelled duplicate popup coroutine jobs in `IslandRepository.kt`, and switched `MainActivity.kt` `SettingsDataStore` calls to `applicationContext`.
+
+### Improved
+- **Expressive Music Card:** Breathing `RenderEffect` blur halo behind rotating 12-lobe starburst album art, smooth `animateColorAsState` palette transitions, bouncy Favorite Heart chip, Material 3 Expressive morphing Play/Pause pill (circle <-> rounded square), and unclipped `32.dp` scrubber.
+- **More Animations Everywhere:** Added `animateContentSize` spring transitions and bouncy icon scaling on dashboard toggle cards plus gently drifting organic background shapes in `OnboardingScreen.kt`.

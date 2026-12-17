@@ -6,6 +6,13 @@ import android.os.Build
 import android.os.SystemClock
 import android.provider.Settings
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
@@ -73,7 +80,14 @@ fun OnboardingScreen(
 
     Box(modifier = Modifier.fillMaxSize()) {
         // Full-bleed organic flowing shapes framing the background behind all text
-        Canvas(modifier = Modifier.fillMaxSize()) {
+        val bgTransition = rememberInfiniteTransition(label = "bg_drift")
+        val driftY by bgTransition.animateFloat(
+            initialValue = -14f,
+            targetValue = 14f,
+            animationSpec = infiniteRepeatable(tween(4200, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+            label = "drift_y"
+        )
+        Canvas(modifier = Modifier.fillMaxSize().graphicsLayer { translationY = driftY }) {
             val w = size.width
             val h = size.height
 

@@ -18,7 +18,9 @@ import com.aetherisland.app.domain.model.LiveActivity
 import com.aetherisland.app.domain.repository.IslandRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 
 class MediaSessionTracker(
@@ -26,6 +28,7 @@ class MediaSessionTracker(
     private val notificationListenerComponent: ComponentName
 ) {
     private var scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private var paletteJob: Job? = null
     private val mainHandler = Handler(Looper.getMainLooper())
     private val sessionManager =
         context.getSystemService(Context.MEDIA_SESSION_SERVICE) as? MediaSessionManager
@@ -48,7 +51,9 @@ class MediaSessionTracker(
         override fun onSessionDestroyed() {
             activeController?.unregisterCallback(this)
             activeController = null
+            paletteJob?.cancel()
             IslandRepository.removeActivity(MEDIA_ACTIVITY_ID)
+            refresh()
         }
     }
 
@@ -57,7 +62,9 @@ class MediaSessionTracker(
     }
 
     fun start() {
-        appContext = context.applicationContext
+        val appCtx = context.applicationContext
+        appContext = appCtx
+        loadFavorites(appCtx)
         val manager = sessionManager ?: return
         try {
             manager.addOnActiveSessionsChangedListener(
@@ -65,19 +72,26 @@ class MediaSessionTracker(
                 notificationListenerComponent,
                 mainHandler
             )
-            val initial = manager.getActiveSessions(notificationListenerComponent)
-            attachTopController(initial)
+            attachTopController(manager.getActiveSessions(notificationListenerComponent))
         } catch (_: SecurityException) {
         }
     }
 
     fun stop() {
+        paletteJob?.cancel()
+        paletteJob = null
         try {
             sessionManager?.removeOnActiveSessionsChangedListener(sessionsListener)
         } catch (_: Exception) {
         }
-        activeController?.unregisterCallback(controllerCallback)
+        try {
+            activeController?.unregisterCallback(controllerCallback)
+        } catch (_: Exception) {
+        }
         activeController = null
+        scope.cancel()
+        mainHandler.removeCallbacksAndMessages(null)
+        appContext = null
         IslandRepository.removeActivity(MEDIA_ACTIVITY_ID)
     }
 
@@ -92,25 +106,33 @@ class MediaSessionTracker(
     private fun attachTopController(controllers: List<MediaController>) {
         val config = IslandRepository.state.value.config
         if (!config.enableMedia) {
-            activeController?.unregisterCallback(controllerCallback)
+            paletteJob?.cancel()
+            try { activeController?.unregisterCallback(controllerCallback) } catch (_: Exception) {}
             activeController = null
             IslandRepository.removeActivity(MEDIA_ACTIVITY_ID)
             return
         }
 
+        // Prefer actively playing/buffering controller first, then paused with metadata
         val candidate = controllers.firstOrNull { controller ->
+            controller.packageName !in config.blockedPackages &&
+                (controller.playbackState?.state == PlaybackState.STATE_PLAYING ||
+                    controller.playbackState?.state == PlaybackState.STATE_BUFFERING)
+        } ?: controllers.firstOrNull { controller ->
             controller.packageName !in config.blockedPackages &&
                 controller.playbackState?.state != PlaybackState.STATE_NONE &&
                 controller.playbackState?.state != PlaybackState.STATE_STOPPED
         } ?: controllers.firstOrNull {
-            it.packageName !in config.blockedPackages &&
-                it.playbackState?.state != PlaybackState.STATE_NONE
+            it.packageName !in config.blockedPackages && it.metadata != null
         }
 
         if (candidate?.sessionToken != activeController?.sessionToken) {
-            activeController?.unregisterCallback(controllerCallback)
+            try { activeController?.unregisterCallback(controllerCallback) } catch (_: Exception) {}
             activeController = candidate
-            candidate?.registerCallback(controllerCallback, mainHandler)
+            try {
+                candidate?.registerCallback(controllerCallback, mainHandler)
+            } catch (_: Exception) {
+            }
         }
 
         if (candidate == null) {
@@ -194,6 +216,7 @@ class MediaSessionTracker(
             LiveActivity.MediaPlayback(
                 id = MEDIA_ACTIVITY_ID,
                 packageName = controller.packageName,
+                priority = if (isPlaying) 82 else 45,
                 title = title,
                 artist = artist,
                 album = album,
@@ -228,7 +251,8 @@ class MediaSessionTracker(
         speed: Float,
         updateElapsed: Long
     ) {
-        scope.launch {
+        paletteJob?.cancel()
+        paletteJob = scope.launch {
             val palette = try {
                 Palette.from(bitmap).maximumColorCount(16).generate()
             } catch (_: Exception) {
@@ -246,6 +270,7 @@ class MediaSessionTracker(
                     LiveActivity.MediaPlayback(
                         id = MEDIA_ACTIVITY_ID,
                         packageName = controller.packageName,
+                        priority = if (isPlaying) 82 else 45,
                         title = title,
                         artist = artist,
                         album = album,
@@ -283,17 +308,50 @@ class MediaSessionTracker(
 
     companion object {
         const val MEDIA_ACTIVITY_ID = "media_session_active"
-        private const val DEFAULT_DOMINANT = 0xFFD97757.toInt()
-        private const val DEFAULT_ACCENT = 0xFFF59E0B.toInt()
-        private const val DEFAULT_SURFACE_TINT = 0xFF1E1410.toInt()
+        private const val PREFS_NAME = "aether_favorites"
+        private const val KEY_FAVORITES = "favorite_keys"
+        private const val DEFAULT_DOMINANT = 0xFF7C3AED.toInt()
+        private const val DEFAULT_ACCENT = 0xFFEC4899.toInt()
+        private const val DEFAULT_SURFACE_TINT = 0xFF1A1633.toInt()
 
+        @Volatile
         private var appContext: Context? = null
         private val favoriteKeys = mutableSetOf<String>()
+
+        private fun loadFavorites(ctx: Context) {
+            try {
+                val saved = ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                    .getStringSet(KEY_FAVORITES, emptySet())
+                synchronized(favoriteKeys) {
+                    favoriteKeys.clear()
+                    if (saved != null) favoriteKeys.addAll(saved)
+                }
+            } catch (_: Exception) {
+            }
+        }
+
+        private fun persistFavorites() {
+            val ctx = appContext ?: return
+            try {
+                val copy = synchronized(favoriteKeys) { favoriteKeys.toSet() }
+                ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                    .edit()
+                    .putStringSet(KEY_FAVORITES, copy)
+                    .apply()
+            } catch (_: Exception) {
+            }
+        }
 
         private fun getActiveMediaActivity(): LiveActivity.MediaPlayback? {
             return IslandRepository.state.value.allActivities
                 .filterIsInstance<LiveActivity.MediaPlayback>()
                 .firstOrNull()
+        }
+
+        private fun getLiveController(): MediaController? {
+            val tracker = IslandNotificationListener.mediaTracker
+            tracker?.refresh()
+            return tracker?.activeController
         }
 
         private fun dispatchMediaKey(keyCode: Int) {
@@ -305,25 +363,22 @@ class MediaSessionTracker(
         }
 
         fun togglePlayPause() {
-            val tracker = IslandNotificationListener.mediaTracker
-            if (tracker?.activeController == null) {
-                tracker?.refresh()
-            }
-            val controller = tracker?.activeController
+            val controller = getLiveController()
             val current = getActiveMediaActivity()
 
             if (controller != null) {
                 val state = controller.playbackState?.state
                 val playing = state == PlaybackState.STATE_PLAYING || state == PlaybackState.STATE_BUFFERING
-                if (playing) {
-                    controller.transportControls.pause()
-                } else {
-                    controller.transportControls.play()
+                try {
+                    if (playing) controller.transportControls.pause() else controller.transportControls.play()
+                } catch (_: Exception) {
+                    dispatchMediaKey(KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE)
                 }
                 if (current != null) {
                     IslandRepository.upsertActivity(
                         current.copy(
                             isPlaying = !playing,
+                            priority = if (!playing) 82 else 45,
                             lastPositionUpdateElapsedMs = SystemClock.elapsedRealtime()
                         )
                     )
@@ -331,9 +386,11 @@ class MediaSessionTracker(
             } else {
                 dispatchMediaKey(KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE)
                 if (current != null) {
+                    val nextPlaying = !current.isPlaying
                     IslandRepository.upsertActivity(
                         current.copy(
-                            isPlaying = !current.isPlaying,
+                            isPlaying = nextPlaying,
+                            priority = if (nextPlaying) 82 else 45,
                             lastPositionUpdateElapsedMs = SystemClock.elapsedRealtime()
                         )
                     )
@@ -342,11 +399,13 @@ class MediaSessionTracker(
         }
 
         fun skipToNext() {
-            val tracker = IslandNotificationListener.mediaTracker
-            if (tracker?.activeController == null) tracker?.refresh()
-            val controller = tracker?.activeController
+            val controller = getLiveController()
             if (controller != null) {
-                controller.transportControls.skipToNext()
+                try {
+                    controller.transportControls.skipToNext()
+                } catch (_: Exception) {
+                    dispatchMediaKey(KeyEvent.KEYCODE_MEDIA_NEXT)
+                }
             } else {
                 dispatchMediaKey(KeyEvent.KEYCODE_MEDIA_NEXT)
                 val current = getActiveMediaActivity() ?: return
@@ -357,11 +416,13 @@ class MediaSessionTracker(
         }
 
         fun skipToPrevious() {
-            val tracker = IslandNotificationListener.mediaTracker
-            if (tracker?.activeController == null) tracker?.refresh()
-            val controller = tracker?.activeController
+            val controller = getLiveController()
             if (controller != null) {
-                controller.transportControls.skipToPrevious()
+                try {
+                    controller.transportControls.skipToPrevious()
+                } catch (_: Exception) {
+                    dispatchMediaKey(KeyEvent.KEYCODE_MEDIA_PREVIOUS)
+                }
             } else {
                 dispatchMediaKey(KeyEvent.KEYCODE_MEDIA_PREVIOUS)
                 val current = getActiveMediaActivity() ?: return
@@ -375,11 +436,14 @@ class MediaSessionTracker(
             val current = getActiveMediaActivity() ?: return
             val key = "${current.title}|${current.artist}"
             val nextFav = !current.isFavorite
-            if (nextFav) favoriteKeys.add(key) else favoriteKeys.remove(key)
+            synchronized(favoriteKeys) {
+                if (nextFav) favoriteKeys.add(key) else favoriteKeys.remove(key)
+            }
+            persistFavorites()
 
             IslandRepository.upsertActivity(current.copy(isFavorite = nextFav))
 
-            val controller = IslandNotificationListener.mediaTracker?.activeController ?: return
+            val controller = getLiveController() ?: return
             try {
                 val customFav = controller.playbackState?.customActions?.firstOrNull { action ->
                     val label = action.name.toString().lowercase()
@@ -403,8 +467,11 @@ class MediaSessionTracker(
             } else {
                 positionMs.coerceAtLeast(0L)
             }
-            val controller = IslandNotificationListener.mediaTracker?.activeController
-            controller?.transportControls?.seekTo(clamped)
+            val controller = getLiveController()
+            try {
+                controller?.transportControls?.seekTo(clamped)
+            } catch (_: Exception) {
+            }
             if (current != null) {
                 IslandRepository.upsertActivity(
                     current.copy(

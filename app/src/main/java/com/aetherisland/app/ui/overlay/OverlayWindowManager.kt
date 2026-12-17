@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.PixelFormat
 import android.os.Build
+import android.os.SystemClock
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
@@ -35,6 +36,7 @@ class OverlayWindowManager(
     private var lastFocusableState: Boolean? = null
     private var lastWatchOutsideState: Boolean? = null
     private var lastExpandedBounds: Boolean? = null
+    private var lastExpandTimestampMs: Long = 0L
     private var cutoutMeasured = false
 
     private fun dpToPx(dp: Float): Int =
@@ -77,8 +79,7 @@ class OverlayWindowManager(
         }
 
         val composeView = ComposeView(context).apply {
-            // Do NOT force View.LAYER_TYPE_HARDWARE on a resizing WindowManager overlay;
-            // it reallocates an offscreen buffer on every updateViewLayout and flashes on collapse.
+            // Native Compose GPU layer — prevents offscreen texture flash on resize
             setLayerType(View.LAYER_TYPE_NONE, null)
             setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnDetachedFromWindow)
             setViewTreeLifecycleOwner(lifecycleOwner)
@@ -87,7 +88,8 @@ class OverlayWindowManager(
 
             setOnTouchListener { _, event ->
                 if (event.action == MotionEvent.ACTION_OUTSIDE) {
-                    if (IslandRepository.state.value.mode == IslandMode.EXPANDED_CARD) {
+                    val elapsedSinceExpand = SystemClock.elapsedRealtime() - lastExpandTimestampMs
+                    if (elapsedSinceExpand > 320L && IslandRepository.state.value.mode == IslandMode.EXPANDED_CARD) {
                         IslandRepository.setExpanded(false)
                     }
                     true
@@ -127,8 +129,14 @@ class OverlayWindowManager(
                         visibility = targetVis
                     }
 
+                    if (isExpanded && lastExpandedBounds != true) {
+                        lastExpandTimestampMs = SystemClock.elapsedRealtime()
+                    }
+
+                    // Keep the larger window bounds alive until the Compose collapse spring finishes
+                    // so WindowManager never interrupts the render loop mid-animation.
                     if (!isExpanded && lastExpandedBounds == true) {
-                        delay(520L)
+                        delay(580L)
                     }
 
                     val safeWidth = if (islandState.config.autoCenterCutout) {
@@ -137,21 +145,23 @@ class OverlayWindowManager(
                         islandState.config.compactWidthDp
                     }
 
-                    updateWindowLayout(
-                        isExpanded = isExpanded,
-                        isSplit = isSplit,
-                        wantsKeyboardFocus = islandState.isInlineReplyFocused,
-                        watchOutside = isExpanded,
-                        configOffsetX = islandState.config.offsetX,
-                        configOffsetY = islandState.config.offsetY,
-                        compactWidthDp = safeWidth,
-                        compactHeightDp = islandState.config.compactHeightDp,
-                        autoCenter = islandState.config.autoCenterCutout,
-                        cutoutOffsetX = islandState.cutoutCenterXOffsetPx
-                    )
+                    // Post layout update to the next Choreographer message so it never runs mid-Compose-frame
+                    post {
+                        updateWindowLayout(
+                            isExpanded = isExpanded,
+                            isSplit = isSplit,
+                            wantsKeyboardFocus = islandState.isInlineReplyFocused,
+                            watchOutside = isExpanded,
+                            configOffsetX = islandState.config.offsetX,
+                            configOffsetY = islandState.config.offsetY,
+                            compactWidthDp = safeWidth,
+                            compactHeightDp = islandState.config.compactHeightDp,
+                            autoCenter = islandState.config.autoCenterCutout,
+                            cutoutOffsetX = islandState.cutoutCenterXOffsetPx
+                        )
+                    }
                 }
 
-                // Wrap overlay inside AetherIslandTheme so Material You & color theme changes apply live!
                 AetherIslandTheme(themeId = islandState.config.appTheme) {
                     DynamicIslandRoot(state = islandState)
                 }
@@ -165,6 +175,8 @@ class OverlayWindowManager(
 
     fun detach() {
         val view = rootView ?: return
+        view.setOnTouchListener(null)
+        view.setOnApplyWindowInsetsListener(null)
         try {
             windowManager.removeViewImmediate(view)
         } catch (_: Exception) {
@@ -220,6 +232,7 @@ class OverlayWindowManager(
     ) {
         val view = rootView ?: return
         val params = layoutParams ?: return
+        if (!view.isAttachedToWindow) return
 
         val screenW = screenWidthDp()
         val screenH = screenHeightDp()
@@ -262,11 +275,9 @@ class OverlayWindowManager(
         params.y = targetY
         params.windowAnimations = 0
 
-        if (view.isAttachedToWindow) {
-            try {
-                windowManager.updateViewLayout(view, params)
-            } catch (_: Exception) {
-            }
+        try {
+            windowManager.updateViewLayout(view, params)
+        } catch (_: Exception) {
         }
     }
 }

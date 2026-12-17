@@ -160,8 +160,13 @@ class IslandNotificationListener : NotificationListenerService() {
         val text = extras.getCharSequence(Notification.EXTRA_TEXT)?.toString()?.trim().orEmpty()
         val subText = extras.getCharSequence(Notification.EXTRA_SUB_TEXT)?.toString()?.trim().orEmpty()
 
+        val hasCallAction = notification.actions.orEmpty().any {
+            val a = it.title?.toString()?.lowercase().orEmpty()
+            "answer" in a || "decline" in a || "hang up" in a || "end call" in a
+        }
         if (config.enableCalls && (notification.category == Notification.CATEGORY_CALL ||
-                extras.getString(Notification.EXTRA_TEMPLATE)?.contains("CallStyle") == true)
+                extras.getString(Notification.EXTRA_TEMPLATE)?.contains("CallStyle") == true ||
+                hasCallAction)
         ) {
             val actions = notification.actions.orEmpty()
             val acceptAction = actions.firstOrNull {
@@ -299,7 +304,6 @@ class IslandNotificationListener : NotificationListenerService() {
                 title = title.ifEmpty { resolveAppName(packageName) },
                 text = text,
                 appIcon = extractSmallOrLargeIcon(notification, packageName),
-                bigPicture = extractBigPicture(extras),
                 isMessaging = replyAction != null || notification.category == Notification.CATEGORY_MESSAGE,
                 directReply = replyAction,
                 markReadIntent = markReadAction,
@@ -367,15 +371,6 @@ class IslandNotificationListener : NotificationListenerService() {
             packageManager.getApplicationIcon(packageName).toBitmap(72, 72)
         } catch (_: Exception) {
             null
-        }
-    }
-
-    @Suppress("DEPRECATION")
-    private fun extractBigPicture(extras: Bundle): Bitmap? {
-        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            extras.getParcelable(Notification.EXTRA_PICTURE, Bitmap::class.java)
-        } else {
-            extras.getParcelable(Notification.EXTRA_PICTURE)
         }
     }
 

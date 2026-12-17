@@ -1,6 +1,7 @@
 package com.aetherisland.app.ui.overlay
 
 import android.content.res.Configuration
+import android.os.SystemClock
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
@@ -40,14 +41,17 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -91,14 +95,20 @@ fun DynamicIslandRoot(state: IslandState) {
     val focusManager = LocalFocusManager.current
     val scheme = MaterialTheme.colorScheme
 
+    // Keep latest values without restarting pointerInput coroutines mid-tap!
+    val currentExpanded by rememberUpdatedState(isExpanded)
+    val currentPrimaryId by rememberUpdatedState(primary.id)
+    val currentHaptics by rememberUpdatedState(config.hapticsEnabled)
+    var lastTapMs by remember { mutableLongStateOf(0L) }
+
     val safeCompactWidth = if (config.autoCenterCutout) {
         minOf(config.compactWidthDp, state.safeCompactMaxWidthDp)
     } else {
         config.compactWidthDp
     }
 
-    val expandedWidth = (screenW - 24f).coerceIn(304f, 396f).dp
-    val expandedMediaHeight = (screenH * 0.24f).coerceIn(194f, 224f).dp
+    val expandedWidth = (screenW - 24f).coerceIn(308f, 400f).dp
+    val expandedMediaHeight = (screenH * 0.25f).coerceIn(202f, 232f).dp
 
     val targetWidth = when (state.mode) {
         IslandMode.EXPANDED_CARD -> expandedWidth
@@ -141,7 +151,7 @@ fun DynamicIslandRoot(state: IslandState) {
     val smoothDragY by animateFloatAsState(targetValue = dragOffsetY, animationSpec = SpringPhysics.PillFloatSpec, label = "dy")
     val swipeAlpha = (1f - (abs(smoothDragX) / 160f)).coerceIn(0.35f, 1f)
 
-    // True Material You tonal colors pulling live from the active app theme!
+    // True Material You tonal colors pulling live from the active app theme
     val accentColor = when (primary) {
         is LiveActivity.MediaPlayback -> Color(primary.dominantColor)
         is LiveActivity.HardwarePopup -> Color(primary.accentColor)
@@ -153,81 +163,101 @@ fun DynamicIslandRoot(state: IslandState) {
     }
 
     val targetContainerColor = when {
-        !isExpanded -> androidx.compose.ui.graphics.lerp(Color(0xFF14151E), scheme.primary, 0.22f)
-        primary is LiveActivity.MediaPlayback -> androidx.compose.ui.graphics.lerp(Color(primary.surfaceTintColor), Color(primary.dominantColor), 0.16f)
+        !isExpanded -> lerp(Color(0xFF14151E), scheme.primary, 0.24f)
+        primary is LiveActivity.MediaPlayback -> lerp(Color(primary.surfaceTintColor), Color(primary.dominantColor), 0.20f)
         primary is LiveActivity.ActiveCall -> Color(0xFF0E3320)
         primary is LiveActivity.Navigation -> Color(0xFF0C2E4A)
         primary is LiveActivity.TimerChronometer -> Color(0xFF332107)
-        else -> androidx.compose.ui.graphics.lerp(Color(0xFF161826), scheme.primary, 0.28f)
+        else -> lerp(Color(0xFF161826), scheme.primary, 0.30f)
     }
     val animContainer by animateColorAsState(targetValue = targetContainerColor, animationSpec = SpringPhysics.ColorSpec, label = "container")
     val animBorder by animateColorAsState(
-        targetValue = if (isExpanded) accentColor.copy(alpha = 0.85f) else scheme.primary.copy(alpha = 0.45f),
+        targetValue = if (isExpanded) accentColor.copy(alpha = 0.85f) else scheme.primary.copy(alpha = 0.50f),
         animationSpec = SpringPhysics.ColorSpec,
         label = "border"
     )
 
-    val gestureModifier = if (!isExpanded) {
-        Modifier
-            .pointerInput(state.mode, primary.id) {
-                detectTapGestures(
-                    onPress = {
-                        isPressed = true
+    // Stable pointerInput(Unit) prevents gesture cancellation & re-trigger flicker when state.mode changes!
+    val stableTapModifier = Modifier.pointerInput(Unit) {
+        detectTapGestures(
+            onPress = {
+                if (!currentExpanded) {
+                    isPressed = true
+                    try {
                         tryAwaitRelease()
+                    } finally {
                         isPressed = false
-                    },
-                    onTap = {
-                        HapticHelper.tick(context, config.hapticsEnabled, view)
-                        IslandRepository.setExpanded(true)
-                    },
-                    onLongPress = {
-                        HapticHelper.click(context, config.hapticsEnabled, view)
-                        IslandRepository.setExpanded(true)
                     }
-                )
+                }
+            },
+            onTap = {
+                val now = SystemClock.elapsedRealtime()
+                if (now - lastTapMs < 260L) return@detectTapGestures
+                lastTapMs = now
+                if (!currentExpanded) {
+                    HapticHelper.tick(context, currentHaptics, view)
+                    IslandRepository.setExpanded(true)
+                }
+            },
+            onLongPress = {
+                val now = SystemClock.elapsedRealtime()
+                if (now - lastTapMs < 260L) return@detectTapGestures
+                lastTapMs = now
+                if (!currentExpanded) {
+                    HapticHelper.click(context, currentHaptics, view)
+                    IslandRepository.setExpanded(true)
+                }
             }
-            .pointerInput(state.mode, primary.id) {
-                detectDragGestures(
-                    onDragEnd = {
-                        if (abs(dragOffsetX) > 90f) {
-                            HapticHelper.click(context, config.hapticsEnabled, view)
-                            IslandRepository.removeActivity(primary.id)
-                        }
-                        dragOffsetX = 0f
-                        dragOffsetY = 0f
-                    },
-                    onDragCancel = {
-                        dragOffsetX = 0f
-                        dragOffsetY = 0f
-                    },
-                    onDrag = { change, dragAmount ->
+        )
+    }
+
+    val stableDragModifier = Modifier
+        .pointerInput(Unit) {
+            detectDragGestures(
+                onDragEnd = {
+                    if (!currentExpanded && abs(dragOffsetX) > 90f) {
+                        HapticHelper.click(context, currentHaptics, view)
+                        IslandRepository.removeActivity(currentPrimaryId)
+                    }
+                    dragOffsetX = 0f
+                    dragOffsetY = 0f
+                },
+                onDragCancel = {
+                    dragOffsetX = 0f
+                    dragOffsetY = 0f
+                },
+                onDrag = { change, dragAmount ->
+                    if (!currentExpanded) {
                         change.consume()
                         dragOffsetX = (dragOffsetX + dragAmount.x).coerceIn(-160f, 160f)
                     }
-                )
-            }
-    } else {
-        Modifier.pointerInput(state.mode, primary.id) {
+                }
+            )
+        }
+        .pointerInput(Unit) {
             detectVerticalDragGestures(
                 onDragEnd = {
-                    if (dragOffsetY < -36f) {
-                        HapticHelper.tick(context, config.hapticsEnabled, view)
-                        focusManager.clearFocus()
-                        IslandRepository.setInlineReplyFocused(false)
-                        IslandRepository.setExpanded(false)
+                    if (currentExpanded && dragOffsetY < -36f) {
+                        val now = SystemClock.elapsedRealtime()
+                        if (now - lastTapMs >= 260L) {
+                            lastTapMs = now
+                            HapticHelper.tick(context, currentHaptics, view)
+                            focusManager.clearFocus()
+                            IslandRepository.setInlineReplyFocused(false)
+                            IslandRepository.setExpanded(false)
+                        }
                     }
                     dragOffsetY = 0f
                 },
                 onDragCancel = { dragOffsetY = 0f },
                 onVerticalDrag = { change, dragAmount ->
-                    if (dragAmount < 0f || dragOffsetY < 0f) {
+                    if (currentExpanded && (dragAmount < 0f || dragOffsetY < 0f)) {
                         change.consume()
                         dragOffsetY = (dragOffsetY + dragAmount).coerceIn(-80f, 0f)
                     }
                 }
             )
         }
-    }
 
     LaunchedEffect(state.mode) {
         if (!isExpanded) {
@@ -259,11 +289,11 @@ fun DynamicIslandRoot(state: IslandState) {
                     scaleY = pressScale
                     alpha = swipeAlpha
                 }
-                .then(gestureModifier)
+                .then(stableTapModifier)
+                .then(stableDragModifier)
         ) {
             val pillShape = RoundedCornerShape(animRadius)
 
-            // Pure solid Material You tonal surface with animated padding & border (zero snap flicker)
             Box(
                 modifier = Modifier
                     .size(animWidth, animHeight)
@@ -283,9 +313,9 @@ fun DynamicIslandRoot(state: IslandState) {
                 AnimatedContent(
                     targetState = isExpanded,
                     transitionSpec = {
-                        (fadeIn(tween(150, delayMillis = 25, easing = FastOutSlowInEasing)) +
-                            scaleIn(initialScale = 0.96f, animationSpec = tween(170, delayMillis = 25, easing = FastOutSlowInEasing))) togetherWith
-                            fadeOut(tween(75, easing = FastOutSlowInEasing))
+                        (fadeIn(tween(150, delayMillis = 20, easing = FastOutSlowInEasing)) +
+                            scaleIn(initialScale = 0.96f, animationSpec = tween(170, delayMillis = 20, easing = FastOutSlowInEasing))) togetherWith
+                            fadeOut(tween(70, easing = FastOutSlowInEasing))
                     },
                     label = "island_expand_state"
                 ) { expanded ->
@@ -296,6 +326,9 @@ fun DynamicIslandRoot(state: IslandState) {
                             hapticsEnabled = config.hapticsEnabled,
                             blurEnabled = config.blurEffectsEnabled,
                             onClose = {
+                                val now = SystemClock.elapsedRealtime()
+                                if (now - lastTapMs < 260L) return@ExpandedActivityHost
+                                lastTapMs = now
                                 HapticHelper.tick(context, config.hapticsEnabled, view)
                                 focusManager.clearFocus()
                                 IslandRepository.setInlineReplyFocused(false)
@@ -325,7 +358,7 @@ fun DynamicIslandRoot(state: IslandState) {
                             modifier = Modifier
                                 .size(config.compactHeightDp.dp)
                                 .clip(CircleShape)
-                                .background(androidx.compose.ui.graphics.lerp(Color(0xFF14151E), scheme.primary, 0.22f))
+                                .background(lerp(Color(0xFF14151E), scheme.primary, 0.24f))
                                 .border(1.dp, scheme.primary.copy(alpha = 0.5f), CircleShape),
                             contentAlignment = Alignment.Center
                         ) {

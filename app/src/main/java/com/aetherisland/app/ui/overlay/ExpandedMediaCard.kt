@@ -2,11 +2,16 @@ package com.aetherisland.app.ui.overlay
 
 import android.os.Build
 import android.os.SystemClock
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -61,7 +66,6 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.aetherisland.app.domain.model.LiveActivity
@@ -80,8 +84,8 @@ fun ExpandedMediaCard(
 ) {
     val context = LocalContext.current
     val view = LocalView.current
-    val dominant = Color(media.dominantColor)
-    val accent = Color(media.accentColor)
+    val dominant by animateColorAsState(Color(media.dominantColor), animationSpec = tween(420), label = "dom")
+    val accent by animateColorAsState(Color(media.accentColor), animationSpec = tween(420), label = "acc")
     var nowElapsed by remember { mutableLongStateOf(SystemClock.elapsedRealtime()) }
     var isScrubbing by remember { mutableStateOf(false) }
     var scrubFraction by remember { mutableFloatStateOf(0f) }
@@ -110,32 +114,47 @@ fun ExpandedMediaCard(
 
     val pulseTransition = rememberInfiniteTransition(label = "art_pulse")
     val artRotate by pulseTransition.animateFloat(
-        initialValue = -3f,
-        targetValue = if (media.isPlaying && !animationsFrozen) 3f else -3f,
+        initialValue = -5f,
+        targetValue = if (media.isPlaying && !animationsFrozen) 5f else -5f,
         animationSpec = infiniteRepeatable(
-            animation = tween(2200),
+            animation = tween(2600, easing = FastOutSlowInEasing),
             repeatMode = RepeatMode.Reverse
         ),
         label = "artRotate"
     )
+    val glowPulse by pulseTransition.animateFloat(
+        initialValue = 0.88f,
+        targetValue = if (media.isPlaying && !animationsFrozen) 1.12f else 0.88f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(1800, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "glowPulse"
+    )
 
     val favScale by animateFloatAsState(
-        targetValue = if (media.isFavorite) 1.24f else 1.0f,
-        animationSpec = SpringPhysics.PillFloatSpec,
+        targetValue = if (media.isFavorite) 1.28f else 1.0f,
+        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
         label = "favScale"
+    )
+    // Material 3 Expressive morphing Play/Pause corner radius
+    val playCorner by animateDpAsState(
+        targetValue = if (media.isPlaying) 12.dp else 22.dp,
+        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMediumLow),
+        label = "playCorner"
     )
 
     val starburstShape = remember { StarburstCookieShape(lobes = 12, innerRadiusFraction = 0.78f) }
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-        val isCompactWidth = maxWidth < 310.dp
-        val artSize = if (isCompactWidth) 66.dp else 76.dp
+        val isCompactWidth = maxWidth < 312.dp
+        val artSize = if (isCompactWidth) 68.dp else 78.dp
 
         Column(
             modifier = Modifier.fillMaxSize(),
             verticalArrangement = Arrangement.SpaceBetween
         ) {
-            // Top section matching sketch: Starburst Art on left + Song Name, Lyrics/Artist & Heart on right
+            // Top section: Starburst Art + Song Title + Compact Lyric/Artist + Favorite Heart & Morphing Play Pill
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
@@ -152,14 +171,17 @@ fun ExpandedMediaCard(
                         },
                     contentAlignment = Alignment.Center
                 ) {
-                    // Real RenderEffect blur halo on Android 12+ when enabled
                     if (blurEnabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                         Box(
                             modifier = Modifier
-                                .size(artSize * 0.92f)
-                                .blur(18.dp)
+                                .size(artSize * 0.96f)
+                                .graphicsLayer {
+                                    scaleX = glowPulse
+                                    scaleY = glowPulse
+                                }
+                                .blur(20.dp)
                                 .background(
-                                    Brush.radialGradient(listOf(dominant.copy(alpha = 0.85f), accent.copy(alpha = 0.45f))),
+                                    Brush.radialGradient(listOf(dominant.copy(alpha = 0.90f), accent.copy(alpha = 0.55f))),
                                     shape = CircleShape
                                 )
                         )
@@ -178,13 +200,17 @@ fun ExpandedMediaCard(
                                     shape = starburstShape
                                     clip = true
                                 }
-                                .border(2.dp, dominant.copy(alpha = 0.65f), starburstShape)
+                                .border(2.dp, dominant.copy(alpha = 0.85f), starburstShape)
                         )
                     } else {
                         Box(
                             modifier = Modifier
                                 .size(artSize)
-                                .clip(starburstShape)
+                                .graphicsLayer {
+                                    rotationZ = if (media.isPlaying && !animationsFrozen) artRotate else 0f
+                                    shape = starburstShape
+                                    clip = true
+                                }
                                 .background(Brush.linearGradient(listOf(dominant, accent))),
                             contentAlignment = Alignment.Center
                         ) {
@@ -192,7 +218,7 @@ fun ExpandedMediaCard(
                                 imageVector = Icons.Rounded.MusicNote,
                                 contentDescription = null,
                                 tint = Color.White,
-                                modifier = Modifier.size(30.dp)
+                                modifier = Modifier.size(32.dp)
                             )
                         }
                     }
@@ -200,7 +226,7 @@ fun ExpandedMediaCard(
 
                 Spacer(modifier = Modifier.width(12.dp))
 
-                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically
@@ -208,7 +234,7 @@ fun ExpandedMediaCard(
                         Text(
                             text = media.title,
                             color = Color.White,
-                            fontSize = if (isCompactWidth) 15.sp else 16.sp,
+                            fontSize = if (isCompactWidth) 15.sp else 16.5.sp,
                             fontWeight = FontWeight.ExtraBold,
                             maxLines = 1,
                             modifier = Modifier.weight(1f).basicMarquee()
@@ -216,9 +242,9 @@ fun ExpandedMediaCard(
                         Spacer(modifier = Modifier.width(6.dp))
                         Box(
                             modifier = Modifier
-                                .size(26.dp)
+                                .size(28.dp)
                                 .clip(CircleShape)
-                                .background(Color.White.copy(alpha = 0.14f))
+                                .background(Color.White.copy(alpha = 0.16f))
                                 .clickable(onClick = onClose),
                             contentAlignment = Alignment.Center
                         ) {
@@ -226,55 +252,61 @@ fun ExpandedMediaCard(
                         }
                     }
 
-                    // Artist + compact lyric line if provided
                     val subtitle = if (media.lyricLine.isNotBlank()) media.lyricLine else media.artist
                     Text(
                         text = subtitle,
-                        color = if (media.lyricLine.isNotBlank()) accent else Color.White.copy(alpha = 0.78f),
+                        color = if (media.lyricLine.isNotBlank()) accent else Color.White.copy(alpha = 0.80f),
                         fontSize = 12.sp,
-                        fontWeight = if (media.lyricLine.isNotBlank()) FontWeight.Medium else FontWeight.Normal,
+                        fontWeight = if (media.lyricLine.isNotBlank()) FontWeight.SemiBold else FontWeight.Normal,
                         maxLines = 1,
                         modifier = Modifier.basicMarquee()
                     )
 
-                    // Row directly under song title: Heart (Favorite) + Play/Pause pill + Waveform
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        Icon(
-                            imageVector = if (media.isFavorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
-                            contentDescription = "Favorite song",
-                            tint = if (media.isFavorite) Color(0xFFFB7185) else Color.White.copy(alpha = 0.85f),
+                        Box(
                             modifier = Modifier
-                                .size(22.dp)
-                                .graphicsLayer {
-                                    scaleX = favScale
-                                    scaleY = favScale
-                                }
+                                .size(34.dp)
+                                .clip(CircleShape)
+                                .background(if (media.isFavorite) Color(0xFFFB7185).copy(alpha = 0.22f) else Color.White.copy(alpha = 0.14f))
                                 .clickable {
                                     HapticHelper.click(context, hapticsEnabled, view)
                                     MediaSessionTracker.toggleFavorite()
-                                }
-                        )
+                                },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = if (media.isFavorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
+                                contentDescription = "Favorite song",
+                                tint = if (media.isFavorite) Color(0xFFFB7185) else Color.White.copy(alpha = 0.9f),
+                                modifier = Modifier
+                                    .size(19.dp)
+                                    .graphicsLayer {
+                                        scaleX = favScale
+                                        scaleY = favScale
+                                    }
+                            )
+                        }
 
                         Box(
                             modifier = Modifier
-                                .clip(RoundedCornerShape(14.dp))
-                                .background(dominant)
+                                .clip(RoundedCornerShape(playCorner))
+                                .background(Brush.horizontalGradient(listOf(dominant, accent)))
                                 .clickable {
                                     HapticHelper.tick(context, hapticsEnabled, view)
                                     MediaSessionTracker.togglePlayPause()
                                 }
-                                .padding(horizontal = 12.dp, vertical = 4.dp),
+                                .padding(horizontal = 16.dp, vertical = 6.dp),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
                                 imageVector = if (media.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
                                 contentDescription = if (media.isPlaying) "Pause" else "Play",
                                 tint = Color(0xFF0A0B0F),
-                                modifier = Modifier.size(16.dp)
+                                modifier = Modifier.size(18.dp)
                             )
                         }
 
@@ -285,14 +317,14 @@ fun ExpandedMediaCard(
                             animationsFrozen = animationsFrozen,
                             tintColor = dominant,
                             accentColor = accent,
-                            width = 24.dp,
-                            height = 16.dp
+                            width = 26.dp,
+                            height = 17.dp
                         )
                     }
                 }
             }
 
-            // Bottom row matching sketch EXACTLY: Prev (|<)  ——— scrubber ———  Next (>|)
+            // Bottom row: Prev (|<) ——— smooth unclipped scrubber ——— Next (>|)
             Column(modifier = Modifier.fillMaxWidth()) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -303,9 +335,9 @@ fun ExpandedMediaCard(
                             HapticHelper.tick(context, hapticsEnabled, view)
                             MediaSessionTracker.skipToPrevious()
                         },
-                        modifier = Modifier.size(34.dp)
+                        modifier = Modifier.size(36.dp)
                     ) {
-                        Icon(Icons.Rounded.SkipPrevious, contentDescription = "Previous", tint = Color.White, modifier = Modifier.size(24.dp))
+                        Icon(Icons.Rounded.SkipPrevious, contentDescription = "Previous", tint = Color.White, modifier = Modifier.size(26.dp))
                     }
 
                     Slider(
@@ -322,7 +354,7 @@ fun ExpandedMediaCard(
                             isScrubbing = false
                         },
                         colors = SliderDefaults.colors(
-                            thumbColor = dominant,
+                            thumbColor = accent,
                             activeTrackColor = dominant,
                             inactiveTrackColor = Color.White.copy(alpha = 0.24f)
                         ),
@@ -336,28 +368,28 @@ fun ExpandedMediaCard(
                             HapticHelper.tick(context, hapticsEnabled, view)
                             MediaSessionTracker.skipToNext()
                         },
-                        modifier = Modifier.size(34.dp)
+                        modifier = Modifier.size(36.dp)
                     ) {
-                        Icon(Icons.Rounded.SkipNext, contentDescription = "Next", tint = Color.White, modifier = Modifier.size(24.dp))
+                        Icon(Icons.Rounded.SkipNext, contentDescription = "Next", tint = Color.White, modifier = Modifier.size(26.dp))
                     }
                 }
 
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp),
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     val shownMs = if (isScrubbing) (scrubFraction * media.durationMs).toLong() else livePosMs
                     Text(
                         text = formatTimeMs(shownMs),
                         style = TabularStyle,
-                        color = Color.White.copy(alpha = 0.68f),
-                        fontSize = 10.sp
+                        color = Color.White.copy(alpha = 0.72f),
+                        fontSize = 10.5.sp
                     )
                     Text(
                         text = formatTimeMs(media.durationMs),
                         style = TabularStyle,
-                        color = Color.White.copy(alpha = 0.68f),
-                        fontSize = 10.sp
+                        color = Color.White.copy(alpha = 0.72f),
+                        fontSize = 10.5.sp
                     )
                 }
             }

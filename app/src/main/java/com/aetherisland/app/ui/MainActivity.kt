@@ -6,6 +6,9 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.fadeIn
@@ -116,7 +119,7 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun AetherIslandAppRoot() {
     val context = LocalContext.current
-    val dataStore = remember { SettingsDataStore(context) }
+    val dataStore = remember { SettingsDataStore(context.applicationContext) }
     val scope = rememberCoroutineScope()
     val state by IslandRepository.state.collectAsState()
     var replayOnboarding by remember { mutableStateOf(false) }
@@ -220,7 +223,7 @@ private fun ModulesHomeScreen(
     onReplayOnboarding: () -> Unit
 ) {
     val context = LocalContext.current
-    val dataStore = remember { SettingsDataStore(context) }
+    val dataStore = remember { SettingsDataStore(context.applicationContext) }
     val scope = rememberCoroutineScope()
     val state by IslandRepository.state.collectAsState()
     val config = state.config
@@ -311,7 +314,7 @@ private fun ModulesHomeScreen(
                                     id = "demo_music_preview",
                                     packageName = context.packageName,
                                     title = "AetherWave",
-                                    artist = "Material You v1.2",
+                                    artist = "Material You v1.2.1",
                                     lyricLine = "Starburst art · 120Hz springs",
                                     isPlaying = true,
                                     positionMs = 42_000L,
@@ -331,7 +334,7 @@ private fun ModulesHomeScreen(
                                 LiveActivity.HardwarePopup(
                                     id = "demo_test",
                                     eventType = SystemEventType.CHARGING_CONNECTED,
-                                    title = "AetherIsland v1.2",
+                                    title = "AetherIsland v1.2.1",
                                     subtitle = "Material You · 120Hz",
                                     batteryPercent = 100,
                                     expiresAtMs = System.currentTimeMillis() + 3500L
@@ -510,7 +513,7 @@ private fun ModulesHomeScreen(
                 Icon(Icons.Rounded.AutoAwesome, null, tint = MaterialTheme.colorScheme.secondary)
                 Spacer(modifier = Modifier.width(10.dp))
                 Text(
-                    text = "v1.2.0 (Build 3) · 100% On-Device · Zero ads",
+                    text = "v1.2.1 (Build 4) · 100% On-Device · Zero ads",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -541,18 +544,28 @@ private fun FeatureToggleRow(
 
     ElevatedCard(
         colors = CardDefaults.elevatedCardColors(containerColor = containerColor),
-        shape = RoundedCornerShape(22.dp)
+        shape = RoundedCornerShape(22.dp),
+        modifier = Modifier.animateContentSize(spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMediumLow))
     ) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
+            val iconScale by animateFloatAsState(
+                targetValue = if (checked) 1.08f else 0.94f,
+                animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
+                label = "icon_scale"
+            )
             Box(
                 modifier = Modifier
                     .size(40.dp)
+                    .graphicsLayer {
+                        scaleX = iconScale
+                        scaleY = iconScale
+                    }
                     .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.primary.copy(alpha = if (checked) 0.18f else 0.08f)),
+                    .background(MaterialTheme.colorScheme.primary.copy(alpha = if (checked) 0.22f else 0.08f)),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
