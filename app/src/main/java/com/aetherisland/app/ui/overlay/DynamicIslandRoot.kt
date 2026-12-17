@@ -2,18 +2,16 @@ package com.aetherisland.app.ui.overlay
 
 import android.content.res.Configuration
 import android.os.SystemClock
-import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectDragGestures
@@ -57,6 +55,7 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.lerp
 import com.aetherisland.app.domain.model.IslandMode
 import com.aetherisland.app.domain.model.IslandState
 import com.aetherisland.app.domain.model.LiveActivity
@@ -72,6 +71,11 @@ internal val TabularStyle = TextStyle(fontFeatureSettings = "tnum")
 private val AppleIslandBlack = Color(0xFF000000)
 private val AppleIslandRim = Color(0xFF22242A)
 
+/**
+ * Single-timeline unified morphing Dynamic Island:
+ * Replaces AnimatedContent (which tore down & remeasured trees mid-animation) with ONE smooth
+ * spring progress float (0f -> 1f) driving width, height, corner radius, and layer alphas.
+ */
 @Composable
 fun DynamicIslandRoot(
     state: IslandState,
@@ -111,28 +115,39 @@ fun DynamicIslandRoot(
         config.compactWidthDp
     }
 
+    val compactW = safeCompactWidth.dp
     val compactH = config.compactHeightDp.coerceAtLeast(34f).dp
-    val expandedWidth = (screenW - 20f).coerceIn(316f, 408f).dp
-    val expandedMediaHeight = (screenH * 0.24f).coerceIn(194f, 214f).dp
-
-    val targetWidth = if (isExpanded) expandedWidth else safeCompactWidth.dp
-    val targetHeight = when {
-        !isExpanded -> compactH
-        primary is LiveActivity.MediaPlayback -> expandedMediaHeight
-        primary is LiveActivity.NotificationAlert -> if (primary.directReply != null) 196.dp else 144.dp
-        primary is LiveActivity.ActiveCall -> 150.dp
+    val expandedW = (screenW - 20f).coerceIn(316f, 408f).dp
+    val expandedMediaH = (screenH * 0.24f).coerceIn(194f, 214f).dp
+    val expandedH = when (primary) {
+        is LiveActivity.MediaPlayback -> expandedMediaH
+        is LiveActivity.NotificationAlert -> if (primary.directReply != null) 196.dp else 144.dp
+        is LiveActivity.ActiveCall -> 150.dp
         else -> 136.dp
     }
-    val targetRadius = if (isExpanded) 38.dp else config.cornerRadiusDp.dp
 
-    val widthSpec = if (isExpanded) SpringPhysics.ExpandWidthSpec else SpringPhysics.CollapseSizeSpec
-    val heightSpec = if (isExpanded) SpringPhysics.ExpandHeightSpec else SpringPhysics.CollapseSizeSpec
+    // ONE unified spring progress driving the entire morph (zero teardown, zero clipping)
+    val progress by animateFloatAsState(
+        targetValue = if (isExpanded) 1f else 0f,
+        animationSpec = if (isExpanded) {
+            spring(dampingRatio = 0.80f, stiffness = 310f, visibilityThreshold = 0.001f)
+        } else {
+            spring(dampingRatio = 0.88f, stiffness = 380f, visibilityThreshold = 0.001f)
+        },
+        label = "island_morph"
+    )
+    val clamped = progress.coerceIn(0f, 1.06f)
+    val clamped01 = progress.coerceIn(0f, 1f)
 
-    val animWidth by animateDpAsState(targetValue = targetWidth, animationSpec = widthSpec, label = "w")
-    val animHeight by animateDpAsState(targetValue = targetHeight, animationSpec = heightSpec, label = "h")
-    val animRadius by animateDpAsState(targetValue = targetRadius, animationSpec = widthSpec, label = "r")
+    val animWidth = lerp(compactW, expandedW, clamped).coerceAtLeast(compactW)
+    val animHeight = lerp(compactH, expandedH, clamped).coerceAtLeast(compactH)
+    val animRadius = lerp(config.cornerRadiusDp.dp, 38.dp, clamped01)
 
-    // Subtle activity-tinted OLED rim when expanded
+    val compactAlpha = (1f - clamped01 * 4.0f).coerceIn(0f, 1f)
+    val expandedAlpha = ((clamped01 - 0.30f) / 0.55f).coerceIn(0f, 1f)
+    val expandedScale = 0.94f + 0.06f * clamped01
+
+    // Subtle activity-tinted OLED hairline rim when expanded
     val activityAccent = when (primary) {
         is LiveActivity.MediaPlayback -> Color(primary.dominantColor)
         is LiveActivity.ActiveCall -> Color(0xFF30D158)
@@ -142,10 +157,10 @@ fun DynamicIslandRoot(
         is LiveActivity.HardwarePopup -> Color(primary.accentColor)
         is LiveActivity.NotificationAlert -> Color(primary.accentColor)
     }
-    val targetRimColor = if (isExpanded) lerp(AppleIslandRim, activityAccent, 0.24f) else AppleIslandRim
-    val rimColor by animateColorAsState(targetRimColor, animationSpec = tween(320), label = "rim")
+    val targetRimColor = if (isExpanded) lerp(AppleIslandRim, activityAccent, 0.25f) else AppleIslandRim
+    val rimColor by animateColorAsState(targetRimColor, animationSpec = tween(280), label = "rim")
 
-    // Keep the compact pill anchored to the exact cutout pixel while windowIsWide is true
+    // Keep compact pill pinned to exact cutout pixel when window is wide
     val compactShiftPx = if (windowIsWide && !isExpanded) {
         (if (config.autoCenterCutout) state.cutoutCenterXOffsetPx else 0) + config.offsetX
     } else {
@@ -170,7 +185,6 @@ fun DynamicIslandRoot(
     val smoothDragY by animateFloatAsState(targetValue = dragOffsetY, animationSpec = SpringPhysics.PillFloatSpec, label = "dy")
     val swipeAlpha = (1f - (abs(smoothDragX) / 160f)).coerceIn(0.35f, 1f)
 
-    // Stable pointerInput(Unit) — never cancelled or re-triggered on expand/collapse
     val stableTapModifier = Modifier.pointerInput(Unit) {
         detectTapGestures(
             onPress = {
@@ -267,8 +281,6 @@ fun DynamicIslandRoot(
         }
     }
 
-    // Outer Box keeps the MAIN PILL mathematically anchored at TopCenter.
-    // The satellite circle floats independently to the right so it NEVER shifts the main pill!
     Box(
         modifier = Modifier
             .fillMaxWidth()
@@ -277,7 +289,7 @@ fun DynamicIslandRoot(
     ) {
         val pillShape = RoundedCornerShape(animRadius)
 
-        // MAIN PILL (pure OLED black + hairline tinted rim)
+        // MAIN PILL (pure pitch-black OLED + hairline tinted rim)
         Box(
             modifier = Modifier
                 .offset { IntOffset((smoothDragX + animShiftX).roundToInt(), smoothDragY.roundToInt()) }
@@ -298,64 +310,63 @@ fun DynamicIslandRoot(
                 ),
             contentAlignment = Alignment.Center
         ) {
-            AnimatedContent(
-                targetState = isExpanded,
-                transitionSpec = {
-                    (fadeIn(tween(180, delayMillis = 40, easing = FastOutSlowInEasing)) +
-                        scaleIn(initialScale = 0.94f, animationSpec = tween(200, delayMillis = 40, easing = FastOutSlowInEasing))) togetherWith
-                        fadeOut(tween(55, easing = FastOutSlowInEasing))
-                },
-                contentAlignment = Alignment.Center,
-                label = "island_expand_state"
-            ) { expanded ->
-                if (expanded) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(horizontal = 18.dp, vertical = 14.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        ExpandedActivityHost(
-                            activity = primary,
-                            animationsFrozen = state.animationsFrozen,
-                            hapticsEnabled = config.hapticsEnabled,
-                            blurEnabled = config.blurEffectsEnabled,
-                            onClose = {
-                                val now = SystemClock.elapsedRealtime()
-                                if (now - lastTapMs < 280L) return@ExpandedActivityHost
-                                lastTapMs = now
-                                HapticHelper.tick(context, config.hapticsEnabled, view)
-                                focusManager.clearFocus()
-                                IslandRepository.setInlineReplyFocused(false)
-                                IslandRepository.setExpanded(false)
-                            }
-                        )
-                    }
-                } else {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(horizontal = 11.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        CompactPillContent(
-                            activity = primary,
-                            cutoutGapDp = config.cutoutGapDp.dp,
-                            animationsFrozen = state.animationsFrozen
-                        )
-                    }
+            // Compact layer (never torn down until fully hidden)
+            if (compactAlpha > 0.01f) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .graphicsLayer { alpha = compactAlpha }
+                        .padding(horizontal = 11.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    CompactPillContent(
+                        activity = primary,
+                        cutoutGapDp = config.cutoutGapDp.dp,
+                        animationsFrozen = state.animationsFrozen
+                    )
+                }
+            }
+
+            // Expanded layer (smoothly breathes in over the settled black canvas)
+            if (expandedAlpha > 0.01f) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .graphicsLayer {
+                            alpha = expandedAlpha
+                            scaleX = expandedScale
+                            scaleY = expandedScale
+                        }
+                        .padding(horizontal = 18.dp, vertical = 14.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    ExpandedActivityHost(
+                        activity = primary,
+                        animationsFrozen = state.animationsFrozen,
+                        hapticsEnabled = config.hapticsEnabled,
+                        blurEnabled = config.blurEffectsEnabled,
+                        onClose = {
+                            val now = SystemClock.elapsedRealtime()
+                            if (now - lastTapMs < 280L) return@ExpandedActivityHost
+                            lastTapMs = now
+                            HapticHelper.tick(context, config.hapticsEnabled, view)
+                            focusManager.clearFocus()
+                            IslandRepository.setInlineReplyFocused(false)
+                            IslandRepository.setExpanded(false)
+                        }
+                    )
                 }
             }
         }
 
-        // Detached satellite circle anchored strictly to the RIGHT of the centered main pill
+        // Detached interactive satellite button strictly anchored right of the main pill
         val satelliteOffsetPx = with(density) {
             ((animWidth / 2f) + 6.dp + (compactH / 2f)).toPx()
         }
         AnimatedVisibility(
             visible = isSplit && !isExpanded && state.secondaryActivity != null,
-            enter = fadeIn(tween(200)) + scaleIn(initialScale = 0.35f),
-            exit = fadeOut(tween(120)) + scaleOut(targetScale = 0.35f),
+            enter = fadeIn(tween(180)) + scaleIn(initialScale = 0.35f),
+            exit = fadeOut(tween(110)) + scaleOut(targetScale = 0.35f),
             modifier = Modifier.offset {
                 IntOffset((satelliteOffsetPx + smoothDragX + animShiftX).roundToInt(), smoothDragY.roundToInt())
             }
